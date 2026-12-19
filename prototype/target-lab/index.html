@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08131f">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <title>Target Lab · Pulse Arena AR</title>
+</head>
+<body>
+<main id="home">
+  <header><span class="mark" aria-hidden="true"></span> PULSE ARENA <b>AR</b></header>
+  <section class="launch">
+    <div class="preview" aria-hidden="true"><div class="art"><i></i><i></i><i></i><span class="crystal"></span></div></div>
+    <div class="brief">
+      <h1>Target Lab</h1>
+      <p>Place a prism above a real table. Aim with your phone and tap <strong>Pulse</strong> to score in 60 seconds.</p>
+      <label><input type="checkbox" id="confirm">I’m 18+ and in a clear, private space. I’ll stay in place while playing.</label>
+      <button class="primary" id="start" disabled>Start room AR</button>
+      <button id="practice">Play screen practice</button>
+      <p class="note" role="status" id="notice">Checking this browser for AR support…</p>
+    </div>
+  </section>
+  <footer>The AR session uses your camera. This game does not save or upload camera images.</footer>
+</main>
+<div id="game" hidden>
+  <div id="stats">
+    <div><small>Score</small><strong id="points">0</strong></div>
+    <div><small>Time</small><strong id="seconds">60</strong></div>
+    <button id="pause">Pause</button><button id="exit">Exit</button>
+  </div>
+  <div id="field" hidden><button id="target" aria-label="Tag prism"><span class="crystal"></span></button></div>
+  <div id="reticle" hidden></div>
+  <div id="actions">
+    <span id="hint" role="status"></span>
+    <button id="trigger" class="primary" disabled>Place</button>
+    <div id="power"><small>Energy</small><meter id="charge" min="0" max="100" value="100"></meter></div>
+  </div>
+  <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="title" hidden>
+    <h2 id="title"></h2><p id="detail"></p>
+    <button class="primary" id="resume">Resume</button>
+    <button id="quit">End session</button>
+  </section>
+</div>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>

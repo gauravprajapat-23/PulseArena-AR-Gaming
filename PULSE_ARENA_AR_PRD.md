@@ -1,5 +1,5 @@
 # Pulse Arena AR — Product Requirements Document
-**Version:** 1.0 | **Date:** 19 December 2026 | **Status:** Proposed, no implementation
+**Version 1.1 · 19 December 2026 · AR-P00 engineering baseline**
 **Product:** Android-first original AR party game. GDD defines game rules; UI/UX spec defines views; tracker governs execution.
 
 ## 1. Goal and users
@@ -20,7 +20,7 @@ Non-goals: exact recreation of any existing game, realistic people targeting, pu
 | FR-01 | Capability detection | Supported/unsupported/degraded state explicit; unsupported devices get practice mode or clear explanation; no camera crash |
 | FR-02 | Guest access | First launch reaches menu without network/account; profile alias editable; local ID stable |
 | FR-03 | Permissions | Camera/motion rationale shown before system prompt; denial offers settings/retry/practice |
-| FR-04 | Calibration | Tracking status and shared anchor confidence shown; failure offers retry; no scoring until valid |
+| FR-04 | Calibration | Require a stable surface hit and confirmed placement before scoring. Show shared alignment status in multiplayer. Allow retry on failure |
 | FR-05 | Safety controls | Stationary confirmation, immediate pause, tracking-loss and background interruption stops input; resume requires check |
 | FR-06 | Solo Target Lab | Session starts offline, validates target events, ends with deterministic score |
 | FR-07 | Solo Defense | Five waves and boss run with clear completion/failure and recoverable pause |
@@ -40,14 +40,14 @@ Non-goals: exact recreation of any existing game, realistic people targeting, pu
 | FR-21 | Remote co-op (P2) | Separate local AR spaces, shared logical objectives; reconnect without needing common physical coordinates |
 
 ## 4. User journeys
-First-time: welcome → guest → permissions → safety → capability → home → Target Lab → calibration → tutorial → result.
+First-time: welcome → guest → permissions → capability → safety → home → Target Lab → calibration → tutorial → result.
 Returning solo: home → mode → briefing → calibration → match → result.
 LAN: home → host/join → lobby → shared calibration → ready → match → results → rematch.
 Unlocks: home → progression → reward receipt → inventory → equip.
 Purchase: shop → item details → native billing → receipt/restore; failure never grants entitlement prematurely.
 
 ## 5. Architecture decision
-Recommended Unity LTS + C# + URP + AR Foundation/ARCore XR provider. Pin compatible versions only after a real-device feasibility spike. Modular scenes: Boot, Shell, Calibration, Arena, Results. Separate domain logic from Unity presentation and AR provider.
+The [Unity 6.3 baseline](unity/README.md) pins C# project dependencies for URP, AR Foundation and the ARCore XR provider. Verify package resolution and native device behavior in AR-P01. A separate [WebXR feasibility game](prototype/target-lab/) exercises session-local surface placement, aiming and scoring. Modular scenes: Boot, Shell, Calibration, Arena, Results. Separate domain logic from Unity presentation and AR provider.
 - Core: pure deterministic match state machine, objective resolver, scoring, progression.
 - AR: provider adapter, tracking health, reference anchor, target placement and reset.
 - Transport: LAN reliable event channel plus state snapshots; discovery fallback; later relay/dedicated authoritative service.
@@ -102,4 +102,4 @@ G0 product scope agreed; G1 AR prototype proven; G2 solo complete; G3 LAN/shared
 | Store/age compliance | Current policy review before release; initial adults-only proposal |
 
 ## 10. Assumptions and decisions requiring confirmation
-Working name Pulse Arena AR is not trademark-cleared. Android-first, Unity, stationary virtual-target matches, 2–4 player LAN MVP are proposed defaults; iOS/online/8-player modes deferred. Ads, cloud hosting, paid assets and billing are not commitments. Validate engine licensing, compatible SDK versions, device access, legal/store requirements and final brand before commercial release.
+Working name Pulse Arena AR is not trademark-cleared. The [G0 scope](docs/AR-P00-SCOPE.md) selects Android-first Unity development, stationary virtual targets and 2–4 player LAN MVP play. iOS, internet rooms and eight-player modes are deferred. Ads, cloud hosting, paid assets and billing are not commitments. Validate engine licensing, compatible SDK versions, device access, legal/store requirements and final brand before commercial release.

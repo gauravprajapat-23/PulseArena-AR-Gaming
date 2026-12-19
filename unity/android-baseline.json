@@ -1,0 +1,16 @@
+{
+  "platform": "Android",
+  "architecture": "ARM64",
+  "scriptingBackend": "IL2CPP",
+  "arMode": "Required",
+  "minSdk": 26,
+  "targetSdk": 36,
+  "compileSdk": 36,
+  "buildTools": "36.0.0",
+  "commandLineTools": "21.0",
+  "platformTools": "37.0.1",
+  "ndk": "27.2.12479018",
+  "openJdkMajor": 17,
+  "graphicsApi": "OpenGLES3",
+  "targetFramesPerSecond": 30
+}

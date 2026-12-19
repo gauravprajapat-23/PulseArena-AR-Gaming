@@ -1,5 +1,7 @@
 # Pulse Arena AR — UI/UX Specification (30 screens)
-**Version:** 1.0 | **Date:** 19 December 2026 | **Status:** Design specification only, no visual prototype yet
+**Version 1.1 · 19 December 2026 · Native screen plan**
+
+The [browser experiment](prototype/target-lab/) covers a subset of the interaction states below. The complete 30-screen native design is pending.
 
 ## Design direction
 Original futuristic recreational sports UI, not an imitation of a specific title. Graphite surface, cyan and amber accents, violet atmospheric gradients, angular holographic targets. Use original geometric art; never realistic weapon imagery. Menus may use portrait and landscape responsive layouts; matches default landscape. Priority: readability, large controls, predictable back navigation, immediate pause.
@@ -17,15 +19,15 @@ Tokens: background #101520; surface #1D2534; primary #46E0D0; secondary #FFB85E;
 | UI-07 | Home | Profile, Play Solo, Play Together, inventory, settings | Navigate, resume | Offline mode clearly indicated |
 | UI-08 | Mode selection | Mode cards with players, duration, availability | Choose, details | Locked future modes omitted or explicitly unavailable |
 | UI-09 | Mode briefing | Objective, controls, equipment summary | Start, edit, back | Mode prerequisites clear |
-| UI-10 | Solo calibration | Camera, tracking quality, reference guide | Confirm, retry, cancel | Poor light/tracking warnings |
+| UI-10 | Solo calibration | Live camera, ring on real surface, tracking guidance | Place, retry, cancel | Place disabled without stable hit. Recalibrate on reset |
 | UI-11 | Tutorial | Actual AR board with contextual pointers | Interact, ability, skip, replay | Step validation; no fake progression |
-| UI-12 | Target Lab HUD | Timer, score, targets, energy, fixed pause | Tap target, ability, pause | Tracking lost disables actions |
+| UI-12 | Target Lab HUD | World-locked prism, aim reticle, timer, score, energy | Aim, pulse, pause | Lock indicated by shape and text. Tracking loss freezes scoring |
 | UI-13 | Drone Defense HUD | Reactor status, wave, energy, score | Interact, support ability, pause | Wave transition, failure, success |
 | UI-14 | Boss encounter HUD | Boss phase/health, objective cue | Interact, pause | Telegraph with nonflashing cues |
 | UI-15 | Multiplayer landing | Create room, Join room, local connection state | Host/join | Network denied/unavailable |
 | UI-16 | Create room | Mode, player limit, name, private code | Create, cancel | Input error, network failure |
 | UI-17 | Join room | Nearby rooms and manual code/address | Join, refresh | Empty state, timeout, version mismatch |
-| UI-18 | Lobby | Participants, host, ready state, latent quality | Ready, invite, start, leave | Host-only start with calibration requirements |
+| UI-18 | Lobby | Participants, host, ready state, connection quality | Ready, invite, start, leave | Host-only start with calibration requirements |
 | UI-19 | Shared calibration | Marker/reference view, quality per device | Calibrate, retry | Unaligned disables ready/start |
 | UI-20 | Team setup | Participant cards, symbol/color assignments | Choose team, balance | Team sizes valid |
 | UI-21 | Duel/Circuit HUD | Round/timer, scores, virtual objectives | Interact, pause/leave | Disconnect and invalid event feedback |
@@ -54,4 +56,4 @@ Home → Settings → Help/Privacy. Pause available from every active match; bac
 
 ## Prototype requirements
 Design all 30 views in Figma or equivalent; reusable auto-layout components and semantic tokens; 360x800 portrait shell and 800x360 landscape baseline with safe-area constraints; demonstrate phone/tablet variants. Include interactive paths for first launch, offline solo, multiplayer room flow, failed tracking, disconnect recovery, inventory and purchase cancellation. Use synthetic player names and fictional data. Screen components: top bar, navigation, mode card, status strip, HUD chip, progress ring, result card, primary/secondary buttons, dialog, empty/error state, accessibility toggles.
-Visual acceptance: readable at intended device sizes, no clipped text, touch targets ≥48dp, contrast tested, overlays preserve real-world view, no text-only onboarding when practical. No claim of completed Figma prototype from this specification.
+Visual acceptance: readable at intended device sizes, no clipped text, touch targets ≥48dp, contrast tested, overlays preserve real-world view, no text-only onboarding when practical.

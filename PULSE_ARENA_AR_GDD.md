@@ -1,10 +1,14 @@
 # Pulse Arena AR — Game Design Document
-**Version:** 1.0 | **Date:** 19 December 2026 | **Status:** Proposed design; implementation not started
+**Version 1.1 · 19 December 2026 · AR-P00 game design baseline**
 
 ## 1. Vision
 A phone-only, original sci-fi augmented-reality party game where players use a fictional energy tool to interact with holographic targets in private, cleared spaces. Solo play works offline; nearby multiplayer works over a local network. Remote co-op is a later, separate mode with virtual enemies in each player's own room.
 
 **Pillars:** instant setup; safe stationary play; readable holograms; fair skill-based scoring; offline-first; social replayability. Target audience: adults 18+ initially (provisional product decision); Android first. iOS is a later expansion. No existing game's artwork, UI, levels, audio, names or code are reused.
+
+### Real-world placement
+
+The [Target Lab reference experience](docs/AR-P00-SCOPE.md) uses a real tabletop as the origin. The player sees a placement ring through the rear camera. After confirmation the virtual prism stays above that spot, even when the player turns the phone. Tags are computed in three dimensions. Any loss of tracking pauses the round until the player confirms a fresh placement. Screen practice has its own label and cannot count toward AR tests.
 
 ## 2. World and visual identity
 Players are operators of a fictional energy research network restoring fractured energy cores. Art direction: saturated teal, indigo and amber holographic geometric silhouettes, abstract emitters (not realistic guns), matte graphite UI, clear luminous edges. Enemies are invented geometric machines rather than human characters. No gore. Original score and sound design: soft pulses, crystalline chimes and directional drone cues. A subdued effects mode substitutes static cues for flashes and disables vibration.
@@ -20,7 +24,7 @@ Pause while repositioning, tracking fails, an interruption occurs, or conditions
 ## 4. Modes and scope
 | Mode | Players | Objective | Rules & finish | Release |
 |---|---:|---|---|---|
-| Target Lab | 1 | Clear virtual targets | 60-second score challenge; stationary calibration | Prototype |
+| Target Lab | 1 | Clear virtual targets | 60-second score challenge; stationary surface placement | Prototype |
 | Drone Defense | 1 | Protect holographic reactor | 5 escalating waves; reactor depleted or waves cleared | MVP |
 | Core Guardian | 1 | Defeat fictional boss | Three phases with readable cues; time or energy limit | MVP |
 | Pulse Duel | 2 | Score on shared virtual gates | 90 seconds; highest score wins; tie = draw | MVP |
