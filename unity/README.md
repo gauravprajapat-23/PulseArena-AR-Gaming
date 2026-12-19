@@ -1,8 +1,8 @@
 # Native Android build baseline
 
-AR-P00-03 · 19 December 2026
+AR-P00-03 and AR-P01 · 19 December 2026
 
-These starter files pin the direct dependencies for AR-P01. The Unity editor has not generated Assets, scenes, player settings or a resolution lock yet. The Android JSON is a reference for setup and validation. Unity does not automatically apply it.
+Open this directory as a Unity project. Follow [the Android setup guide](SETUP.md) to generate the scene and build a development APK. The project includes the runtime, tests, shader, player settings, package manifest and Editor setup. The first licensed Editor run must still resolve packages, generate the lock and validate the Android build.
 
 | Component | Pin / choice | Basis |
 | --- | --- | --- |
@@ -13,10 +13,12 @@ These starter files pin the direct dependencies for AR-P01. The Unity editor has
 | Android toolchain | Build Tools 36.0.0, command-line tools 21.0, platform-tools 37.0.1, NDK r27c (27.2.12479018), OpenJDK 17 | [Unity 6.3 supported dependencies](https://docs.unity3d.com/6000.3/Documentation/Manual/android-supported-dependency-versions.html) |
 | Android application | ARM64, IL2CPP, OpenGLES3, minimum API 26, compile and target API 36 | Engineering baseline for the device trial. Recheck store requirements before distribution. |
 
-## AR-P01 setup
+## How the game uses a real room
 
-1. Install the pinned editor with Android Build Support and its SDK, NDK and OpenJDK modules. Install Android platform 36. Match [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt) and [android-baseline.json](android-baseline.json).
-2. Create a Universal 3D project in a temporary folder. Bring the generated Assets, ProjectSettings and template dependencies into this directory, retaining the three [manifest](Packages/manifest.json) pins. Commit the generated package lock only after successful resolution. Record any editor-mandated package overrides as a separate reviewable change.
-3. Switch the build profile to Android. Apply the Android baseline. Enable XR Plug-in Management for Android, then ARCore with AR Required. Set up AR Session, XR Origin (Mobile AR), AR camera manager/background, tracked pose driver, AR plane, raycast and anchor managers. Configure the URP renderer with the AR background renderer feature. Run project validation.
-4. Reference coordinates use metres. Perform a tracked plane hit and explicitly confirm placement. Maintain an anchor parent for all game objects. Keep overlay controls separate from game input. Monitor session, tracking, interruption and app lifecycle.
-5. Verify [Google's ARCore setup](https://developers.google.com/ar/develop/unity-arf/enable-arcore) and open a real Android build on a certified phone. The [test gates](../docs/qa/GATES.md) specify required evidence. Record the resolved dependencies and editor log before closing AR-P01-01.
+1. [Android setup](Assets/Editor/AndroidSetup.cs) creates a mobile XR Origin, AR session, tracked camera, rendering pipeline, horizontal plane detection, raycasts and anchor management. A [Gradle manifest check](Assets/Editor/GeneratedManifestCheck.cs) runs after the ARCore package configures Android.
+2. [Target Lab](Assets/PulseArena/Runtime/TargetLab.cs) starts on a safety screen. [RoomProvider](Assets/PulseArena/Runtime/AR/RoomProvider.cs) checks support, installation and camera permission before starting the rear camera. The [HUD](Assets/PulseArena/Runtime/LabHud.cs) provides retry, settings and exit controls.
+3. The centre ray must land inside a tracked upward plane 0.65–2.25 m away. Holding within 4 cm on the same plane for 350 ms enables **Place**. The game waits for a tracked local AR anchor. A failed anchor request sends the player back to scanning.
+4. [ArenaArt](Assets/PulseArena/Runtime/ArenaArt.cs) positions a mesh and guide rings relative to the anchor. [LabRound](Assets/PulseArena/Runtime/Rules/LabRound.cs) tests camera rays against a 7.4 cm target radius. Hits advance the target across eight slots. Pulse and direct taps share one target ID, energy pool and cooldown.
+5. A stale camera feed, lost tracking, anchor displacement above 15 cm, phone displacement above 45 cm from placement, a frame gap above 500 ms or severe thermal state interrupts play. Returning requires checking the area and placing again. These thresholds are prototype choices. They cannot detect hazards or measure absolute room drift.
+
+The [ARCore setup reference](https://developers.google.com/ar/develop/unity-arf/enable-arcore), [physical trial](../docs/qa/ANDROID_TRIAL.md) and [G1 evidence](../docs/qa/evidence/G1.md) describe the remaining validation. Check the exact device variant before testing. Camera images and room coordinates stay out of the trial log.

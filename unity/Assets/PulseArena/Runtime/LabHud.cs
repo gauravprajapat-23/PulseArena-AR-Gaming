@@ -1,0 +1,226 @@
+using System;
+using UnityEngine;
+
+namespace PulseArena
+{
+    // Direct coordinates allow a tap on the rendered gem, even on asymmetric camera frusta.
+    public sealed partial class TargetLab
+    {
+        static readonly Color Navy = new Color(.028f, .061f, .107f, 1);
+        static readonly Color Panel = new Color(.066f, .126f, .19f, .97f);
+        static readonly Color Tile = new Color(.11f, .20f, .29f);
+        static readonly Color Mint = new Color(.36f, .97f, .81f);
+        static readonly Color Soft = new Color(.76f, .84f, .91f);
+        static readonly Color Gold = new Color(1, .75f, .35f);
+        GUIStyle textStyle;
+        long pressedId = -1;
+        float width, height;
+        Vector2 cross;
+
+        void OnGUI()
+        {
+            Rect safe = Screen.safeArea;
+            if (safe.width < 1 || safe.height < 1) return;
+            float scale = Mathf.Min(safe.width / 604f, safe.height / 348f);
+            width = safe.width / scale;
+            height = safe.height / scale;
+            float top = Screen.height - safe.yMax;
+            Matrix4x4 previous = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, top, 0), Quaternion.identity,
+                new Vector3(scale, scale, 1));
+            try
+            {
+                if (textStyle == null)
+                    textStyle = new GUIStyle(GUI.skin.label)
+                    {
+                        wordWrap = true, padding = new RectOffset(), richText = false,
+                        clipping = TextClipping.Clip
+                    };
+                if (screen == ScreenState.Scanning || screen == ScreenState.Active)
+                {
+                    var center = room.Camera ? room.Camera.pixelRect.center : new Vector2(Screen.width/2f, Screen.height/2f);
+                    cross = new Vector2((center.x - safe.x) / scale, (Screen.height - center.y - top) / scale);
+                    PlayHud();
+                }
+                else
+                {
+                    Fill(new Rect(-safe.x/scale, -top/scale, Screen.width/scale, Screen.height/scale), Navy);
+                    Menu();
+                }
+            }
+            finally { GUI.matrix = previous; }
+        }
+
+        static void Fill(Rect rect, Color color)
+        {
+            Color old = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = old;
+        }
+
+        void Text(Rect rect, string value, int size, Color color, bool bold = false,
+            TextAnchor align = TextAnchor.MiddleCenter)
+        {
+            textStyle.fontSize = size;
+            textStyle.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            textStyle.alignment = align;
+            textStyle.normal.textColor = color;
+            GUI.Label(rect, value, textStyle);
+        }
+
+        bool Button(Rect rect, string title, bool primary = false, bool available = true)
+        {
+            Fill(rect, primary && available ? Mint : Tile);
+            Text(rect, title, 17, !available ? Soft : primary ? Navy : Color.white, true);
+            bool previous = GUI.enabled;
+            GUI.enabled = previous && available;
+            bool clicked = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            GUI.enabled = previous;
+            return clicked;
+        }
+
+        void Menu()
+        {
+            float x = (width-556)/2, y = (height-316)/2;
+            Fill(new Rect(x,y,556,316), Panel);
+            Fill(new Rect(x,y,556,4), Mint);
+            Text(new Rect(x+26,y+16,504,24), "PULSE ARENA   /   ROOM AR", 14, Mint, true, TextAnchor.MiddleLeft);
+            string title, detail, action, secondary;
+            bool settings = false;
+            switch (screen)
+            {
+                case ScreenState.Briefing:
+                    title = "Target Lab";
+                    detail = "Place a prism above a textured table. Aim and press Pulse, or tap the prism. Stay in one spot in a clear, private space. Camera access is needed for placement.";
+                    action = "I’m 18+ and ready";
+                    secondary = "Exit";
+                    break;
+                case ScreenState.Paused:
+                    title = "Round paused";
+                    detail = message + " Check your space before placing the arena again. Your time and score are saved for this round.";
+                    action = "Clear to recalibrate";
+                    secondary = "End round";
+                    break;
+                case ScreenState.Results:
+                    title = round.Score.ToString("N0") + " points";
+                    int accuracy = round.Attempts == 0 ? 0 : (int)Math.Round(100.0 * round.Hits / round.Attempts);
+                    detail = $"Round {trial.Number} complete    /    {round.Hits} hits    /    {accuracy}% accuracy\nCheck the table and your surroundings before playing again.";
+                    action = "Play again";
+                    secondary = "Home";
+                    break;
+                default:
+                    title = room.IsUnsupported ? "AR unavailable" : room.NeedsSettings ? "Camera access" :
+                        room.NeedsInstall ? "AR service update" : "Setup paused";
+                    detail = message;
+                    action = "Retry";
+                    secondary = "Exit";
+                    settings = room.NeedsSettings;
+                    break;
+            }
+            if (room.IsTooHot) detail = "Let your phone cool down before starting another AR session.";
+            Text(new Rect(x+26,y+42,504,50), title, 34, Color.white, true, TextAnchor.MiddleLeft);
+            Text(new Rect(x+26,y+94,504,92), detail, 17, Soft, false, TextAnchor.MiddleLeft);
+            if (screen == ScreenState.Briefing)
+            {
+                if (Button(new Rect(x+26,y+192,245,48), reducedMotion ? "Reduced motion · On" : "Reduced motion · Off"))
+                {
+                    reducedMotion = !reducedMotion;
+                    PlayerPrefs.SetInt("reduceMotion", reducedMotion ? 1 : 0);
+                    PlayerPrefs.Save();
+                }
+            }
+            else if (settings && Button(new Rect(x+26,y+192,245,48), "Open Android settings"))
+            {
+                room.OpenSettings();
+                message = room.Hint;
+            }
+            else if (screen == ScreenState.Paused)
+                Text(new Rect(x+26,y+192,504,40), $"{round.Score} points    /    {Math.Ceiling(round.SecondsLeft)} s left",
+                    17, Gold, true, TextAnchor.MiddleLeft);
+
+            if (Button(new Rect(x+26,y+250,324,50), action, true, !room.IsTooHot && art != null && !room.IsUnsupported))
+                BeginScan();
+            if (Button(new Rect(x+362,y+250,168,50), secondary))
+            {
+                bool quit = screen == ScreenState.Briefing || screen == ScreenState.Failure;
+                Leave();
+                if (quit) Application.Quit();
+            }
+        }
+
+        void PlayHud()
+        {
+            bool live = screen == ScreenState.Active;
+            var info = new Rect(14,12,230,50);
+            Fill(info, Panel);
+            Text(info, live ? $"{round.Score} pts     /     {Math.Ceiling(round.SecondsLeft)} s" : "Table calibration",
+                19, Color.white, true);
+            if (Button(new Rect(width-119,12,105,50), live ? "Pause" : "Cancel"))
+            {
+                if (live) Interrupt("manual", "Round paused.");
+                else Leave();
+                return;
+            }
+
+            DrawReticle(live && locked);
+            if (!live)
+            {
+                var prompt = new Rect(14,height-78,width-202,64);
+                Fill(prompt, Panel);
+                Text(new Rect(prompt.x+10,prompt.y,prompt.width-20,prompt.height),room.Hint,16,Soft);
+                if (Button(new Rect(width-176,height-78,162,64), room.IsPlacing ? "Anchoring…" : "Place",
+                    true,room.CanPlace)) room.TryPlace();
+                return;
+            }
+
+            var energy = new Rect(14,height-76,140,62);
+            Fill(energy, Panel);
+            Text(new Rect(energy.x,energy.y+3,140,34), $"Energy  {(int)round.Energy}",16,Color.white,true);
+            Fill(new Rect(26,height-35,116,7), Tile);
+            Fill(new Rect(26,height-35,1.16f*(float)round.Energy,7), Mint);
+            var label = new Rect(164,height-76,width-342,62);
+            Fill(label, Panel);
+            string hint = Now < feedbackUntil ? feedback : round.Energy < 10 ? "Recharging…" :
+                locked ? "Locked · Pulse now" : "Aim or tap the prism";
+            Text(label, hint, 16, locked ? Gold : Color.white, true);
+            var pulse = new Rect(width-168,height-76,154,62);
+            Event e = Event.current;
+            if (e.type == EventType.MouseDown && e.button == 0)
+            {
+                pressedId = -1;
+                if (pulse.Contains(e.mousePosition) && round.CanPulse)
+                    pressedId = presentedId;
+                else if (e.mousePosition.y > 66 && e.mousePosition.y < height-82)
+                {
+                    // GUI coordinates start at the top. Camera coordinates start at the bottom.
+                    var p = GUI.matrix.MultiplyPoint3x4(e.mousePosition);
+                    Fire(new Vector2(p.x, Screen.height-p.y),presentedId);
+                    e.Use();
+                }
+            }
+            if (Button(pulse, "Pulse", true, round.CanPulse) && room.Camera)
+            {
+                Fire(room.Camera.pixelRect.center, pressedId);
+                pressedId = -1;
+            }
+        }
+
+        void DrawReticle(bool onTarget)
+        {
+            var color = onTarget ? Gold : Color.white;
+            float radius = onTarget ? 13 : 18;
+            for (int sign=-1; sign<=1; sign+=2)
+            {
+                var horizontal = new Rect(cross.x + sign*radius-5,cross.y-1.5f,10,3);
+                var vertical = new Rect(cross.x-1.5f,cross.y + sign*radius-5,3,10);
+                Fill(new Rect(horizontal.x-1,horizontal.y-1,12,5), Navy);
+                Fill(new Rect(vertical.x-1,vertical.y-1,5,12), Navy);
+                Fill(horizontal,color);
+                Fill(vertical,color);
+            }
+            Fill(new Rect(cross.x-3,cross.y-3,6,6),Navy);
+            Fill(new Rect(cross.x-2,cross.y-2,4,4),color);
+        }
+    }
+}

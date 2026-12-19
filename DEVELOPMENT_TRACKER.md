@@ -1,5 +1,5 @@
 # Pulse Arena AR — Development Tracker
-**Version 1.1 · 19 December 2026 · AR-P00 complete · G1 pending**
+**Version 1.2 · 19 December 2026 · AR-P01 in progress · G1 blocked**
 
 ## Execution rules
 - Attach evidence before closing a task. Use [verification gates](docs/qa/GATES.md) and the [run template](docs/qa/RECORD.md).
@@ -9,13 +9,13 @@
 - Keep CI, deployment, store publishing and paid services disabled until explicitly approved.
 
 ## Summary
-- Tasks: 79 across 11 phases. 5 verified, 72 not started and 2 deferred.
-- Next is AR-P01-01 for native Unity setup. The separate WebXR experiment does not advance G1.
+- Tasks: 79 across 11 phases. 5 verified, 7 implemented awaiting verification, 2 blocked, 63 not started and 2 deferred.
+- AR-P01-01 through AR-P01-07 have native source and host checks. Finish the [Unity build](unity/SETUP.md) and [physical Android trial](docs/qa/ANDROID_TRIAL.md) before signing off G1 or starting AR-P02.
 
 | Phase | Name | Tasks | Status |
 |---|---|---:|---|
 | AR-P00 | Product baseline and feasibility | 5 | VERIFIED |
-| AR-P01 | AR foundation prototype | 9 | NOT STARTED |
+| AR-P01 | AR foundation prototype | 9 | IN PROGRESS |
 | AR-P02 | Core rules and solo target practice | 8 | NOT STARTED |
 | AR-P03 | Drone survival and boss encounters | 7 | NOT STARTED |
 | AR-P04 | LAN and private rooms | 8 | NOT STARTED |
@@ -38,15 +38,15 @@
 ## AR-P01 — AR foundation prototype
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
 |---|---|---|---|---|
-| AR-P01-01 | Initialize Unity Android project and URP | AR-P00-03, AR-P00-04 | Editor opens cleanly and Android target configured | NOT STARTED |
-| AR-P01-02 | Implement AR provider adapter and capabilities | AR-P01-01 | Supported, unsupported and degraded states correctly routed | NOT STARTED |
-| AR-P01-03 | Camera permissions and live rendering | AR-P01-02 | Real device camera appears; denial and retry work | NOT STARTED |
-| AR-P01-04 | Tracking quality and stationary safety checks | AR-P01-03 | Tracking loss pauses controls; explicit resume check | NOT STARTED |
-| AR-P01-05 | Reference anchor and virtual target placement | AR-P01-03 | Targets remain stable during stationary rotation | NOT STARTED |
-| AR-P01-06 | Build simple virtual target interaction | AR-P01-05 | Virtual target taps score once; invalid/duplicate inputs rejected | NOT STARTED |
-| AR-P01-07 | Add pause, lifecycle and thermal hooks | AR-P01-04, AR-P01-06 | Background, pause and thermal state handled safely | NOT STARTED |
-| AR-P01-08 | Real-device AR feasibility test | AR-P01-07 | Three-minute run on available certified hardware; frame/time and tracking measured | NOT STARTED |
-| AR-P01-09 | G1 acceptance | AR-P01-08 | Prototype results meet defined gate or remediation blockers documented | NOT STARTED |
+| AR-P01-01 | Initialize Unity Android project and URP | AR-P00-03, AR-P00-04 | [Editor setup](unity/Assets/Editor/AndroidSetup.cs) configures the player, XR, URP and scene. Clean Editor import and generated settings remain to verify. | IMPLEMENTED (UNVERIFIED) |
+| AR-P01-02 | Implement AR provider adapter and capabilities | AR-P01-01 | [Provider](unity/Assets/PulseArena/Runtime/AR/RoomProvider.cs) handles availability, installation and degraded tracking. Simulations passed. Confirm on device. | IMPLEMENTED (UNVERIFIED) |
+| AR-P01-03 | Camera permissions and live rendering | AR-P01-02 | [Camera flow](unity/Assets/PulseArena/Runtime/AR/AndroidRoomServices.cs) and [manifest checks](unity/Assets/Editor/GeneratedManifestCheck.cs) added. Verify live rendering, denial and retry on Android. | IMPLEMENTED (UNVERIFIED) |
+| AR-P01-04 | Tracking quality and stationary safety checks | AR-P01-03 | [Controller](unity/Assets/PulseArena/Runtime/TargetLab.cs) freezes play and requires re-placement. Check physical displacement and tracking loss. | IMPLEMENTED (UNVERIFIED) |
+| AR-P01-05 | Reference anchor and virtual target placement | AR-P01-03 | [Placement](unity/Assets/PulseArena/Runtime/AR/RoomProvider.cs) requires a stable plane and tracked anchor. Measure drift during rotation on a real table. | IMPLEMENTED (UNVERIFIED) |
+| AR-P01-06 | Build simple virtual target interaction | AR-P01-05 | [Rule tests](unity/Assets/PulseArena/Tests/Editor/LabRoundTests.cs) passed for hits, misses, cooldown and stale or duplicate input. Verify [HUD taps](unity/Assets/PulseArena/Runtime/LabHud.cs) on the phone. | IMPLEMENTED (UNVERIFIED) |
+| AR-P01-07 | Add pause, lifecycle and thermal hooks | AR-P01-04, AR-P01-06 | [Lifecycle tests](tests/host/RoomProviderTests.cs) cover camera release and heat interruption. Check Android backgrounding, resume and thermal behavior. | IMPLEMENTED (UNVERIFIED) |
+| AR-P01-08 | Real-device AR feasibility test | AR-P01-07 | [Preflight](tools/device_trial.py) found zero connected devices. Run [three 60-second rounds](docs/qa/ANDROID_TRIAL.md) on a certified phone and record tracking and frame times. | BLOCKED |
+| AR-P01-09 | G1 acceptance | AR-P01-08 | [G1 review and corrective actions](docs/qa/evidence/G1.md) recorded. Approval requires a successful AR-P01-08 and manual checks. | BLOCKED |
 
 ## AR-P02 — Core rules and solo target practice
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
@@ -153,7 +153,7 @@
 | Gate | Required output | Status |
 |---|---|---|
 | G0 | [Scope, device catalogue, toolchain, repository and QA evidence](docs/qa/evidence/G0.md) | VERIFIED |
-| G1 | Physical AR prototype validated | NOT STARTED |
+| G1 | [Physical AR prototype validation](docs/qa/evidence/G1.md) requires Android hardware | BLOCKED |
 | G2 | Offline solo modes verified | NOT STARTED |
 | G3 | Multi-device LAN and spatial calibration validated | NOT STARTED |
 | G4 | UI, original content, progression and local persistence | NOT STARTED |
@@ -164,7 +164,8 @@
 | Date | Task | Environment | Result | Record |
 | --- | --- | --- | --- | --- |
 | 19 December 2026 | AR-P00-01 through AR-P00-05 | GitHub, vendor sources, local host | G0 verified | [Run record](docs/qa/evidence/G0.md) |
+| 19 December 2026 | AR-P01-01 through AR-P01-09 | Linux, Roslyn, Unity references, synthetic XR, ADB | Host checks passed. G1 blocked | [Trial 01](docs/qa/evidence/G1.md) |
 
 ## Outstanding validation
 
-The private repository was initialized by its owner. The AR-P00 device inventory documents candidates. Physical phones, Unity package resolution, permission behavior, camera and anchor accuracy, device performance, LAN and builds remain unverified. No production service or store release is active.
+No Unity Editor or physical Android handset was available for this run. Verify package resolution, the generated scene, the ARM64 APK, camera behavior, anchor stability, tracking recovery and frame times on the same revision. Keep AR-P02 gated until the results and any remediation are recorded. LAN testing and release work remain in their planned phases.

@@ -1,0 +1,11 @@
+{
+  "name": "PulseArena.Runtime",
+  "rootNamespace": "PulseArena",
+  "references": [
+    "Unity.XR.ARFoundation",
+    "Unity.XR.ARSubsystems",
+    "Unity.XR.Management",
+    "Unity.XR.CoreUtils"
+  ],
+  "autoReferenced": true
+}

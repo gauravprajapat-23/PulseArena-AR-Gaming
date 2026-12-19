@@ -1,0 +1,270 @@
+using System.Reflection;
+using System.Threading.Tasks;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Android;
+using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.ARSubsystems;
+
+namespace PulseArena.Tests
+{
+    [NonParallelizable]
+    public sealed class RoomProviderTests
+    {
+        RoomProvider room;
+
+        static void Add(MonoBehaviour component) => UnityEngine.Object.Scene[component.GetType()] = component;
+
+        static T Locate<T>()
+            where T : UnityEngine.Object => (T)UnityEngine.Object.Scene[typeof(T)];
+
+        // Unity normally invokes these private lifecycle methods on the main thread.
+        void Invoke(string method, params object[] args)
+        {
+            var callback = room.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(callback, method);
+            callback.Invoke(room, args);
+        }
+
+        [SetUp]
+        public void Init()
+        {
+            UnityEngine.Object.Scene.Clear();
+            Permission.callbacks = null;
+            Application.isFocused = true;
+            Add(new ARSession());
+            Add(new Camera());
+            Add(new ARCameraManager());
+            Add(new ARPlaneManager());
+            Add(new ARRaycastManager());
+            Add(new ARAnchorManager());
+            Add(new ARCameraBackground());
+            room = new RoomProvider();
+            ARSession.notTrackingReason = NotTrackingReason.None;
+            ARSession.state = ARSessionState.Ready;
+            ARSession.doInstall = false;
+            AndroidJavaObject.thermal = 0;
+            Time.realtimeSinceStartupAsDouble = 0;
+            Permission.granted = true;
+            Invoke("Awake");
+        }
+
+        void Advance(double delta = .1)
+        {
+            Time.realtimeSinceStartupAsDouble += delta;
+            Locate<ARCameraManager>().Frame((long)(Time.realtimeSinceStartupAsDouble * 1e9));
+            Invoke("Update");
+        }
+
+        void Scan()
+        {
+            room.StartRoom();
+            ARSession.state = ARSessionState.SessionTracking;
+            for (int i = 0; i < 5; i++)
+                Advance();
+        }
+
+        [Test]
+        public void OffUntilExplicitStartup()
+        {
+            Assert.IsFalse(Locate<ARSession>().enabled);
+            Assert.IsFalse(Locate<ARCameraManager>().enabled);
+        }
+
+        [Test]
+        public void UnsupportedNeverEnablesCamera()
+        {
+            ARSession.state = ARSessionState.Unsupported;
+            room.StartRoom();
+            Assert.IsTrue(room.IsUnsupported);
+            Assert.IsFalse(Locate<ARCameraManager>().enabled);
+        }
+
+        [Test]
+        public void UpdateDeclinedThenRetry()
+        {
+            ARSession.state = ARSessionState.NeedsInstall;
+            room.StartRoom();
+            Assert.IsTrue(room.NeedsInstall);
+            Assert.IsFalse(room.IsRunning);
+            ARSession.doInstall = true;
+            room.StartRoom();
+            Assert.IsTrue(room.IsRunning);
+        }
+
+        [Test]
+        public void CameraDeniedThenRetry()
+        {
+            Permission.granted = false;
+            room.StartRoom();
+            Assert.IsTrue(room.IsStarting);
+            Assert.IsFalse(Locate<ARCameraManager>().enabled);
+            Permission.callbacks.PermissionDenied(Permission.Camera);
+            room.Step();
+            Assert.IsTrue(room.NeedsSettings);
+            Assert.IsFalse(Locate<ARCameraManager>().enabled);
+            Permission.granted = true;
+            room.StartRoom();
+            Assert.IsTrue(Locate<ARCameraManager>().enabled);
+        }
+
+        [Test]
+        public void StalePermissionCannotRestart()
+        {
+            Permission.granted = false;
+            room.StartRoom();
+            room.StopRoom();
+            Permission.granted = true;
+            Permission.callbacks.PermissionGranted(Permission.Camera);
+            room.Step();
+            Assert.IsFalse(Locate<ARCameraManager>().enabled);
+        }
+
+        [Test]
+        public void MovementAndPlaneChangeInvalidateCandidate()
+        {
+            Scan();
+            Assert.IsTrue(room.CanPlace);
+            var hit = Locate<ARRaycastManager>().hit;
+            hit.trackableId = TrackableId.B;
+            Advance();
+            Assert.IsFalse(room.CanPlace);
+            for (int i = 0; i < 5; i++)
+                Advance();
+            Assert.IsTrue(room.CanPlace);
+            hit.pose = new Pose(new Vector3 { x = .08f }, default);
+            Advance();
+            Assert.IsFalse(room.CanPlace);
+        }
+
+        [Test]
+        public void VerticalOrDistantHitsRejected()
+        {
+            Scan();
+            Locate<ARPlaneManager>().plane.alignment = PlaneAlignment.Vertical;
+            Advance();
+            Assert.IsFalse(room.CanPlace);
+            Locate<ARPlaneManager>().plane.alignment = PlaneAlignment.HorizontalUp;
+            Locate<ARRaycastManager>().hit.distance = 3;
+            Advance();
+            Assert.IsFalse(room.HasCandidate);
+        }
+
+        [Test]
+        public void StaleFramesImmediatelyBlockInput()
+        {
+            Scan();
+            Assert.IsTrue(room.CanPlace);
+            // Repeating the last sensor timestamp must not keep the stream alive.
+            long lastTimestamp = (long)(Time.realtimeSinceStartupAsDouble * 1e9);
+            Time.realtimeSinceStartupAsDouble += .6;
+            Locate<ARCameraManager>().Frame(lastTimestamp);
+            Invoke("Update");
+            Assert.IsFalse(room.IsTracking);
+            Assert.IsFalse(room.TryPlace());
+        }
+
+        [Test]
+        public void AnchorLossStopsTracking()
+        {
+            Scan();
+            Assert.IsTrue(room.TryPlace());
+            Assert.IsFalse(room.TryPlace());
+            Advance();
+            Assert.IsNotNull(room.Anchor);
+            Locate<ARAnchorManager>().result.value.trackingState = TrackingState.Limited;
+            Assert.IsFalse(room.IsTracking);
+        }
+
+        [Test]
+        public void LateAnchorResultCannotResume()
+        {
+            Scan();
+            var manager = Locate<ARAnchorManager>();
+            manager.deferred = new TaskCompletionSource<Result>();
+            Assert.IsTrue(room.TryPlace());
+            Assert.IsTrue(room.IsPlacing);
+            room.ClearPlacement();
+            manager.deferred.SetResult(manager.result);
+            Advance();
+            Assert.IsNull(room.Anchor);
+            Assert.AreEqual(1, manager.removed);
+        }
+
+        [Test]
+        public void CameraRevocationStopsAnActiveSession()
+        {
+            Scan();
+            Permission.granted = false;
+            Advance(1.1);
+            Assert.IsFalse(room.IsRunning);
+            Assert.IsTrue(room.NeedsSettings);
+            Assert.IsFalse(Locate<ARCameraManager>().enabled);
+        }
+
+        [Test]
+        public void PendingPermissionExpiresAndCannotEnableCamera()
+        {
+            Permission.granted = false;
+            room.StartRoom();
+            Advance(91);
+            Assert.IsFalse(room.IsStarting);
+            Permission.granted = true;
+            Permission.callbacks.PermissionGranted(Permission.Camera);
+            room.Step();
+            Assert.IsFalse(room.IsRunning);
+            Assert.IsFalse(Locate<ARCameraManager>().enabled);
+        }
+
+        [Test]
+        public void AnchorJumpInvalidatesTrackingEvenWithFreshFrames()
+        {
+            Scan();
+            Assert.IsTrue(room.TryPlace());
+            Advance();
+            Assert.IsTrue(room.IsTracking);
+            room.Anchor.position = new Vector3 { x = .16f };
+            Advance();
+            Assert.IsFalse(room.IsTracking);
+        }
+
+        [Test]
+        public void MissingBackgroundOrWrongCameraBlocksPlacement()
+        {
+            Scan();
+            Locate<ARCameraBackground>().backgroundRenderingEnabled = false;
+            Assert.IsFalse(room.TryPlace());
+            Locate<ARCameraBackground>().backgroundRenderingEnabled = true;
+            Locate<ARCameraManager>().currentFacingDirection = CameraFacingDirection.None;
+            Assert.IsFalse(room.TryPlace());
+            Locate<ARCameraManager>().currentFacingDirection = CameraFacingDirection.User;
+            Assert.IsFalse(room.TryPlace());
+        }
+
+        [Test]
+        public void ThermalLimitReleasesCamera()
+        {
+            Scan();
+            AndroidJavaObject.thermal = 3;
+            Advance(1.1);
+            Assert.IsTrue(room.IsTooHot);
+            Assert.IsFalse(room.IsRunning);
+            Assert.IsFalse(Locate<ARCameraBackground>().enabled);
+            Assert.IsFalse(Locate<ARCameraManager>().enabled);
+            Assert.IsFalse(Locate<ARSession>().enabled);
+        }
+
+        [Test]
+        public void PauseReleasesCameraAndPlacement()
+        {
+            Scan();
+            Assert.IsTrue(room.TryPlace());
+            Advance();
+            Assert.IsNotNull(room.Anchor);
+            Invoke("OnApplicationPause", true);
+            Assert.IsFalse(room.IsRunning);
+            Assert.IsFalse(Locate<ARCameraManager>().enabled);
+            Assert.IsNull(room.Anchor);
+        }
+    }
+}

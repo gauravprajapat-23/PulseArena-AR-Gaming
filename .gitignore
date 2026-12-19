@@ -11,6 +11,10 @@
 /unity/Assets/StreamingAssets/aa.meta
 /unity/Assets/StreamingAssets/aa/
 *.csproj
+!tests/host/PulseArena.Host.csproj
+/tests/host/bin/
+/tests/host/obj/
+/TestResult.xml
 *.sln
 *.slnx
 *.user

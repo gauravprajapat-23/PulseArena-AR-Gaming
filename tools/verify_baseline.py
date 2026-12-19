@@ -28,6 +28,32 @@ def rows(text, pattern):
     return result
 
 
+def check_unity_assets():
+    assets = ROOT / 'unity/Assets'
+    guids = set()
+    for entry in assets.rglob('*'):
+        if any(part.startswith('.') for part in entry.relative_to(assets).parts):
+            continue
+        if entry.suffix == '.meta':
+            require(entry.with_suffix('').exists(), f'orphan Unity metadata {entry.name}')
+            continue
+        meta = entry.with_name(entry.name + '.meta')
+        require(meta.is_file(), f'missing {meta.relative_to(ROOT)}')
+        source = meta.read_text(encoding='utf-8')
+        guid = re.search(r'^guid: ([0-9a-f]{32})$', source, re.M)
+        require(guid and guid[1] not in guids, f'invalid or duplicate GUID in {meta.name}')
+        guids.add(guid[1])
+        require(('folderAsset: yes' in source) == entry.is_dir(), f'folder metadata {entry.name}')
+
+    runtime = assets / 'PulseArena/Runtime'
+    assembly = json.loads((runtime / 'PulseArena.Runtime.asmdef').read_text(encoding='utf-8'))
+    tests = json.loads((assets / 'PulseArena/Tests/Editor/PulseArena.Tests.Editor.asmdef').read_text(encoding='utf-8'))
+    require(assembly['name'] in tests['references'] and tests['includePlatforms'] == ['Editor'],
+            'Unity test assembly must reference runtime and stay out of player builds')
+    require((runtime / 'Resources/PulsePrism.shader').is_file(), 'missing prism shader')
+    print(f'PASS · {len(guids)} unique Unity asset GUIDs, test assembly and prism shader')
+
+
 def main():
     tracker = read('DEVELOPMENT_TRACKER.md')
     tasks = rows(tracker, r'AR-P\d\d-\d\d')
@@ -57,10 +83,11 @@ def main():
     require(len(rows(read('PULSE_ARENA_AR_PRD.md'), r'FR-\d\d')) >= 21, 'requirements')
     require(len(rows(read('PULSE_ARENA_AR_UI_UX.md'), r'UI-\d\d')) >= 30, 'screens')
     require(read('docs/DEVICES.md').count('| Listed, Depth API |') >= 3, 'device inventory')
-    docs = [*ROOT.glob('*.md'), *(ROOT/'docs').rglob('*.md'), ROOT/'unity/README.md']
+    docs = [*ROOT.glob('*.md'), *(ROOT/'docs').rglob('*.md'), *(ROOT/'unity').glob('*.md')]
     links = 0
     for doc in docs:
-        for url in re.findall(r'\]\(([^)]+)\)', doc.read_text(encoding='utf-8')):
+        body = re.sub(r'^(~~~|```).*?^\1[ \t]*$', '', doc.read_text(encoding='utf-8'), flags=re.M | re.S)
+        for url in re.findall(r'\]\(([^)]+)\)', body):
             if url.startswith(('https://', 'http://', '#')):
                 continue
             target = (doc.parent / url.split('#')[0]).resolve()
@@ -77,6 +104,7 @@ def main():
     for key in ('buildTools','commandLineTools','platformTools','ndk'):
         require(android[key] in unity, 'Android tool pin ' + key)
     require(24 <= android['minSdk'] <= android['targetSdk'] <= android['compileSdk'], 'Android SDK range')
+    check_unity_assets()
     html = read('prototype/target-lab/index.html')
     ids = re.findall(r' id="([^"]+)"',html)
     require(len(ids)==len(set(ids)), 'duplicate HUD controls')

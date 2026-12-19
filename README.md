@@ -2,9 +2,17 @@
 
 **Target Lab** is a 60-second tabletop AR game for one player. Point a supported Android phone at a textured table, place the arena, then turn your phone to line up a floating crystal with the reticle. Tap **Pulse** to tag it. Each hit shifts the next target to a different position around the same real-world spot.
 
-AR-P00 sets the Android development baseline. The included [WebXR experiment](prototype/target-lab/) runs locally with no external game assets or web services. The native [Unity project baseline](unity/README.md) is ready for AR-P01 setup. A Unity APK and multiplayer are still pending.
+The [native Android project](unity/README.md) uses Unity, AR Foundation and ARCore. It supports aiming with the phone and directly tapping the prism. The [WebXR experiment](prototype/target-lab/) is also available for a browser trial. Both use original geometry. Multiplayer belongs to a later phase.
 
-## Try it on an Android phone from Windows
+## Build and test native Target Lab
+
+1. Open the repository’s **unity** folder in Unity 6000.3.30f1 with Android Build Support. Switch to Android, then choose **Pulse Arena → Configure Android**. This creates the playable scene and sets up the mobile renderer.
+2. Follow the [build guide](unity/SETUP.md) to run EditMode tests and build the debug APK. Windows PowerShell commands are included.
+3. Use a [certified Android phone](docs/DEVICES.md) and the [device checklist](docs/qa/ANDROID_TRIAL.md). In a clear private space, stay in one spot, scan a textured table and press **Place** when the ring turns green. Play three 60-second rounds using **Play again**. Stop on the third results screen to collect the measurements.
+
+**Verification status** — The native source has passed host checks. The Unity import, Android APK and physical AR trial are pending. See [G1 evidence and blockers](docs/qa/evidence/G1.md).
+
+## Try the separate browser experiment on Android from Windows
 
 Install Python 3.10 or newer and Android SDK platform-tools. Connect one supported phone to your own computer by USB, enable USB debugging for the test and authorize that computer. Update Chrome and Google Play Services for AR first. See [candidate devices](docs/DEVICES.md).
 
@@ -33,7 +41,7 @@ For a camera-free input check, run `py -3 tools/serve_lab.py` and open the same 
 | [Development tracker](DEVELOPMENT_TRACKER.md) | 79 dependencies and tasks across 11 phases |
 | [Real-world AR scope](docs/AR-P00-SCOPE.md) | Table placement, virtual targets and shared-room alignment |
 | [Device inventory](docs/DEVICES.md) | Candidate handsets and preflight |
-| [Unity baseline](unity/README.md) | Exact versions and Android configuration |
+| [Unity project](unity/README.md) · [Build guide](unity/SETUP.md) | Versions, Android setup and native gameplay |
 | [Test gates](docs/qa/GATES.md) · [Record template](docs/qa/RECORD.md) · [G0 evidence](docs/qa/evidence/G0.md) | Verification and outstanding hardware tests |
 | [License and dependency register](LICENSE.md) | Project rights and third-party review |
 
@@ -49,4 +57,10 @@ py -3 -m unittest discover -s tests -v
 node --test tests/rules.test.mjs tests/session.test.mjs
 ~~~
 
-The host suite uses synthetic XR poses and a mock USB device. Review the [gate record](docs/qa/evidence/G0.md) before interpreting any test result as device validation.
+With the .NET 8 SDK, run the native rules and simulated AR lifecycle checks from the same directory. The first run restores the two test packages.
+
+~~~powershell
+dotnet run --project tests/host -- --noresult --workers=0
+~~~
+
+The host suites exercise game logic, simulated XR states and a mock USB device. Only the [physical Android trial](docs/qa/ANDROID_TRIAL.md) can establish camera behavior and spatial stability.
