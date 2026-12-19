@@ -1,6 +1,6 @@
 # Native Android build baseline
 
-AR-P00-03 through AR-P02 · 19 December 2026
+AR-P00-03 through AR-P03 · 19 December 2026
 
 Open this directory as a Unity project. Follow [the Android setup guide](SETUP.md) to generate the scene and build a development APK. The project includes the runtime, tests, shader, player settings, package manifest and Editor setup. The first licensed Editor run must still resolve packages, generate the lock and validate the Android build.
 
@@ -21,7 +21,9 @@ Open this directory as a Unity project. Follow [the Android setup guide](SETUP.m
 4. [ArenaArt](Assets/PulseArena/Runtime/ArenaArt.cs) positions a mesh and guide rings relative to the anchor. [LabRound](Assets/PulseArena/Runtime/Rules/LabRound.cs) tests camera rays against a 7.4 cm target radius. The first slot is centred. A match seed shuffles the other seven. The course keeps the full 10.5 cm guide ring within the measured radius after a 3 cm inset, capped at 30 cm. A shrinking boundary that leaves less than 1 cm of margin interrupts play. Pulse and direct taps share one target ID, energy pool and cooldown.
 5. A stale camera feed, lost tracking, anchor displacement above 15 cm, phone displacement above 45 cm from placement, a frame gap above 500 ms or severe thermal state interrupts play. Returning requires checking the area and placing again. These thresholds are prototype choices. They cannot detect hazards or measure absolute room drift.
 
-## Scoring and replay
+The same scene includes [Drone Defense, Guided defense and Core Guardian](DEFENSE.md). The two defense modes use their own persistent result directories. The debug three-round G1 collector remains specific to Target Lab.
+
+## Target Lab scoring and replay
 
 [LabRound](Assets/PulseArena/Runtime/Rules/LabRound.cs) accepts only the active solo guest, current match and current target with an unused positive event ID. Each accepted pulse consumes 10 energy. A 400 ms cooldown applies. After 1.5 seconds without firing, energy regenerates at 15 per second up to 100. A miss resets the streak. Hits award 100, 125, 150, 175 and then 200 points. Completion folds the accepted inputs into an immutable receipt. Cancellation earns nothing.
 

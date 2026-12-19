@@ -101,7 +101,20 @@ namespace PulseArena
             float x = (width-556)/2, y = (height-316)/2;
             Fill(new Rect(x,y,556,316), Panel);
             Fill(new Rect(x,y,556,4), Mint);
-            Text(new Rect(x+26,y+16,504,24), "PULSE ARENA   /   ROOM AR", 14, Mint, true, TextAnchor.MiddleLeft);
+            if (panel != MenuPanel.None) { SelectPanel(x,y); return; }
+            if (screen == ScreenState.Briefing && Button(new Rect(x+285,y+10,110,48),"Modes"))
+            {
+                panel = MenuPanel.Modes;
+                return;
+            }
+            if ((screen == ScreenState.Briefing || screen == ScreenState.Paused) &&
+                Button(new Rect(x+405,y+10,125,48),"Options"))
+            {
+                panel = MenuPanel.Options;
+                return;
+            }
+            if (Defending && screen != ScreenState.Failure) { DefenseMenu(x,y); return; }
+            Text(new Rect(x+26,y+16,250,24), "PULSE ARENA   /   ROOM AR", 14, Mint, true, TextAnchor.MiddleLeft);
             string title, detail, action, secondary;
             bool settings = false;
             switch (screen)
@@ -183,6 +196,7 @@ namespace PulseArena
         void PlayHud()
         {
             bool live = screen == ScreenState.Active;
+            if (live && Defending) { DefenseHud(); return; }
             if (live)
             {
                 var energy = new Rect(14,12,152,50);

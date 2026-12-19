@@ -23,7 +23,7 @@ namespace UnityEngine
         public static implicit operator bool (Object o) => o != null;
         protected static T FindFirstObjectByType<T>()
             where T : Object => Scene.TryGetValue(typeof(T), out var o) ? (T)o : null;
-        protected static void Destroy(Object o)
+        public static void Destroy(Object o)
         {
         }
     }
@@ -33,7 +33,7 @@ namespace UnityEngine
         public bool enabled = true;
         public bool isActiveAndEnabled => enabled;
 
-        public Object gameObject = new Object();
+        public GameObject gameObject = new GameObject();
         public Transform transform = new Transform();
         public T GetComponent<T>()
             where T : Object => FindFirstObjectByType<T>();

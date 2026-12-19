@@ -4,6 +4,12 @@ The repository owner has not selected a public distribution license for the orig
 
 The browser experiment uses browser APIs and original code. It ships without external libraries, downloaded graphics, sound files or fonts. The native prism, orbit rings and shader are original procedural artwork for this project. Unity software and packages remain subject to their own terms.
 
+### Original defense assets
+
+AR-P03 · 19 December 2026 · Pulse Arena project. The [four hull designs](unity/Assets/PulseArena/Runtime/Rules/DroneShape.cs), [reactor, shields and animations](unity/Assets/PulseArena/Runtime/DefenseArt.cs) and [five synthesized tones](unity/Assets/PulseArena/Runtime/DefenseSound.cs) were created in code for this repository. They use the project's original prism shader and geometric primitives. No external meshes, textures, recordings, character designs or asset packs were imported. The original project terms above apply.
+
+### Third-party components
+
 | Component | Source | License review |
 | --- | --- | --- |
 | Unity Editor and Android Build Support | [Unity terms](https://unity.com/legal/terms-of-service) | Review editor eligibility and terms before distribution |

@@ -1,0 +1,315 @@
+using System;
+using UnityEngine;
+
+namespace PulseArena
+{
+    public sealed partial class TargetLab
+    {
+        enum MenuPanel { None, Modes, Options }
+        MenuPanel panel;
+        SoloMode mode;
+        DefenseRound defense;
+        DefenseSound sound;
+        int volume;
+        bool haptics, tutorial, holding;
+        bool Defending => mode != SoloMode.TargetLab;
+        string ModeTitle => mode == SoloMode.Guardian ? "Core Guardian" : "Drone Defense";
+
+        void PlayCue(Cue cue) => sound.Play(cue,volume,haptics && !reducedMotion);
+
+        void StopLink()
+        {
+            holding = false;
+            defense?.Release();
+        }
+
+        int ContactAt(Vector2 pixels)
+        {
+            Ray ray = room.Camera.ScreenPointToRay(pixels);
+            int closest = -1;
+            double best = double.PositiveInfinity;
+            for (int i=0; i<3; i++)
+            {
+                var c = defense.At(i);
+                if (!c.Alive) continue;
+                Vector3 point = art.EnemyCenter(i);
+                if (!LabRound.Intersects(Point(ray.origin),Point(ray.direction),Point(point),
+                    c.Radius * (defense.Lens ? 1.25 : 1))) continue;
+                double distance = (point-ray.origin).sqrMagnitude;
+                if (distance < best) { closest = i; best = distance; }
+            }
+            return closest;
+        }
+
+        void Note(string text)
+        {
+            feedback = text;
+            feedbackUntil = Now + .65;
+        }
+
+        bool AdvanceDefense()
+        {
+            if (screen != ScreenState.Active || !CheckTracking()) return false;
+            int strikes = defense.Strikes;
+            bool warning = Warning;
+            defense.Tick(Now);
+            if (defense.Phase == LabPhase.Paused)
+            {
+                Interrupt("gap", "Frame tracking was interrupted.");
+                return false;
+            }
+            if (defense.Phase == LabPhase.Finished)
+            {
+                EndDefense();
+                return false;
+            }
+            if (defense.Strikes != strikes)
+            {
+                Note(defense.LastDamage == 0 ? "Blocked" : "-" + defense.LastDamage + " core");
+                PlayCue(defense.LastDamage == 0 ? Cue.Guard : Cue.Damage);
+            }
+            else if (!warning && Warning) PlayCue(Cue.Alarm);
+            return true;
+        }
+
+        bool Warning => !defense.Between && !defense.Guided && !defense.Exposed && defense.HazardMs <= 1500;
+
+        void EndDefense()
+        {
+            screen = ScreenState.Results;
+            PowerDown();
+            SaveResult();
+            PlayCue(defense.Result == Outcome.Cleared ? Cue.Clear : Cue.Damage);
+        }
+
+        void UpdateDefense()
+        {
+            if (!AdvanceDefense()) return;
+            art.PresentDefense(room.Anchor,defense,reducedMotion);
+            presentedId = defense.Revision;
+            locked = ContactAt(room.Camera.pixelRect.center) >= 0;
+            if (holding)
+            {
+                if (!Input.GetMouseButton(0) || defense.Between || defense.Energy < defense.Cost)
+                    StopLink();
+                else if (defense.CanFire) Shoot(room.Camera.pixelRect.center,true);
+            }
+        }
+
+        void Shoot(Vector2 pixels, bool sustain)
+        {
+            if (!AdvanceDefense() || presentedId != defense.Revision) return;
+            Shot outcome = defense.Fire(ContactAt(pixels),presentedId);
+            if (outcome == Shot.Rejected) return;
+            presentedId = -1;
+            holding = sustain && defense.Linking;
+            if (!holding) defense.Release();
+            if (outcome == Shot.Miss) Note("Miss");
+            else if (outcome == Shot.Shield) Note("Shielded");
+            else { PlayCue(Cue.Hit); Note(outcome == Shot.Cleared ? "Cleared" : "Hit"); }
+            if (defense.Phase == LabPhase.Finished) EndDefense();
+        }
+
+        void SelectPanel(float x, float y)
+        {
+            Text(new Rect(x+26,y+10,360,48), panel == MenuPanel.Modes ? "Solo modes" : "Effects and controls",
+                25,Color.white,true,TextAnchor.MiddleLeft);
+            if (Button(new Rect(x+415,y+10,115,48),"Back")) { panel = MenuPanel.None; return; }
+            if (panel == MenuPanel.Modes)
+            {
+                if (Button(new Rect(x+26,y+70,504,49),"Target Lab",mode == SoloMode.TargetLab))
+                    Choose(SoloMode.TargetLab,false);
+                if (Button(new Rect(x+26,y+129,504,49),"Drone Defense",mode == SoloMode.DroneDefense && !tutorial))
+                    Choose(SoloMode.DroneDefense,false);
+                if (Button(new Rect(x+26,y+188,504,49),"Core Guardian",mode == SoloMode.Guardian))
+                    Choose(SoloMode.Guardian,false);
+                if (Button(new Rect(x+26,y+247,504,49),"Guided defense",tutorial))
+                    Choose(SoloMode.DroneDefense,true);
+                return;
+            }
+            Accessibility(x+26,y+70);
+            if (Button(new Rect(x+26,y+128,245,48), volume == 0 ? "Sound · Off" : $"Sound · {volume}/3"))
+            {
+                volume = (volume+1)%4;
+                PlayerPrefs.SetInt("cueVolume",volume);
+                PlayerPrefs.Save();
+                if (volume == 0) sound?.Stop();
+            }
+            if (Button(new Rect(x+285,y+128,245,48),reducedMotion ? "Haptics · Muted" :
+                haptics ? "Haptics · On" : "Haptics · Off",false,!reducedMotion))
+            {
+                haptics = !haptics;
+                PlayerPrefs.SetInt("damageHaptics",haptics ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+            Text(new Rect(x+26,y+183,504,120),
+                "Prism fires once. Arc bursts across targets. Hold Echo to link. Halo hits the group.\nGuard blocks strikes. Bloom repairs and charges. Ripple slows attacks. Lens widens aim.",
+                16,Soft,false,TextAnchor.MiddleLeft);
+        }
+
+        void Choose(SoloMode selection, bool guided)
+        {
+            mode = selection;
+            tutorial = guided;
+            repeatLast = false;
+            defenseLatest = null;
+            if (Defending)
+            {
+                try { defenseLatest = DefenseStore.Latest(); }
+                catch (Exception ex) when (StorageError(ex)) { defenseLatest = null; }
+            }
+            panel = MenuPanel.None;
+        }
+
+        void DefenseMenu(float x, float y)
+        {
+            bool result = screen == ScreenState.Results;
+            bool paused = screen == ScreenState.Paused;
+            string title = paused ? "Round paused" : result ?
+                defense.Result == Outcome.Cleared ? "Core secured" :
+                defense.Result == Outcome.Timeout ? "Time expired" : "Reactor depleted" : ModeTitle;
+            string heading = defenseLatest == null || paused || result ? "PULSE ARENA   /   SOLO" :
+                $"LAST ROUND    {defenseLatest.Score:N0} PTS";
+            Text(new Rect(x+26,y+16,245,24),heading,14,Mint,true,TextAnchor.MiddleLeft);
+            Text(new Rect(x+26,y+45,385,44),title,28,Color.white,true,TextAnchor.MiddleLeft);
+            string detail = paused ? $"{message} Check your space before placing again.\n{StageText}     {defense.SecondsLeft}s left     Core {defense.Reactor}%" :
+                result ? $"{ModeTitle}    /    {defense.Score:N0} points\n{StageText}    /    {defense.Hits} of {defense.Attempts} hits    /    {defense.Blocks} blocked\n" +
+                    (saveFailed ? "Unsaved. Leaving discards this result." :
+                    $"Saved   /   {defense.Receipt.Xp} XP   /   {defense.Receipt.Credits} local credits") :
+                "Stay in one spot in a clear, private space. Scan a table with the camera. " +
+                (tutorial ? "Tag three drones, then try Phase Guard. Skip the guide at any time." :
+                mode == SoloMode.Guardian ? "Survive three phases. Block incoming strikes and hit the open core." :
+                "Defend the reactor for five waves. Tap drones or aim and fire. Tap Tool to switch.");
+            if (room.IsTooHot) detail = "Let your phone cool before playing.";
+            Text(new Rect(x+26,y+90,504,96),detail,17,Soft,false,TextAnchor.MiddleLeft);
+            if (!result) Accessibility(x+26,y+192);
+            else if (saveFailed)
+            {
+                if (Button(new Rect(x+26,y+192,245,48),"Retry save")) SaveResult();
+            }
+            else if (Button(new Rect(x+26,y+192,245,48),"Repeat formation",false,!room.IsTooHot))
+            {
+                BeginScan(defense.Seed);
+                return;
+            }
+            if (Button(new Rect(x+26,y+250,324,50),paused ? "Clear to recalibrate" :
+                result ? "Play again" : "I’m 18+ and ready",true,!room.IsTooHot && !room.IsUnsupported && !(result && saveFailed)))
+                BeginScan();
+            if (Button(new Rect(x+362,y+250,168,50),paused ? "End round" : result ? "Home" : "Modes list"))
+            {
+                Leave();
+                if (!paused && !result) panel = MenuPanel.Modes;
+            }
+        }
+
+        string StageText => defense.Boss ? $"Phase {defense.Stage}/3" : $"Wave {defense.Stage}/5";
+        static string AbilityName(Support value) => value switch
+        {
+            Support.PhaseGuard => "Phase Guard",
+            Support.TimeRipple => "Time Ripple",
+            Support.SignalLens => "Signal Lens",
+            _ => "Energy Bloom"
+        };
+
+        string Objective()
+        {
+            if (defense.Guided)
+                return defense.NeedsAbility ? "Tap Phase Guard to shield the reactor" :
+                    $"Tap a glowing drone     {defense.Kills}/3";
+            if (defense.Between) return "Sector clear   /   Next formation incoming";
+            if (defense.Boss)
+            {
+                var boss = defense.At(0);
+                string window = defense.Exposed ? $"OPEN · Fire for {defense.RecoveryMs/1000f:0.0}s" :
+                    $"Block {defense.StrikesLeft} · Strike in {defense.HazardMs/1000f:0.0}s";
+                return $"Guardian {boss.Health}/{boss.MaxHealth}    /    {window}";
+            }
+            int aim = ContactAt(room.Camera.pixelRect.center);
+            string symbol = "";
+            for (int i=0; i<3; i++)
+            {
+                var c = defense.At(i);
+                if (c.Alive && c.Kind == Drone.Sentinel)
+                {
+                    symbol = c.Required == Emitter.Prism ? "I · Prism" : "II · Arc";
+                    if (aim == i) break;
+                }
+            }
+            string cue = symbol.Length == 0 ? "Clear drones" : "Sentinel " + symbol;
+            return $"{cue}   /   Strike in {defense.HazardMs/1000f:0.0}s";
+        }
+
+        void Chip(Rect bounds, string label, Color color)
+        {
+            Fill(bounds,Panel);
+            Text(bounds,label,16,color,true);
+        }
+
+        void DefenseHud()
+        {
+            if (Button(new Rect(width-114,10,102,48),"Pause"))
+            {
+                Interrupt("manual","Round paused.");
+                return;
+            }
+            float col = (width-150)/4;
+            Chip(new Rect(12,10,col,48),$"Core {defense.Reactor}%",defense.Reactor <= 30 ? Gold : Mint);
+            Chip(new Rect(18+col,10,col,48),$"Energy {defense.Energy}",Color.white);
+            Chip(new Rect(24+2*col,10,col,48),$"{StageText}\n{defense.SecondsLeft}s",Color.white);
+            Chip(new Rect(30+3*col,10,col,48),$"{defense.Score:N0} pts",Color.white);
+            float bannerWidth = defense.Guided ? width-128 : width-24;
+            Chip(new Rect(12,64,bannerWidth,48),Objective(),Warning || defense.Guided ? Gold : Mint);
+            if (defense.Guided && Button(new Rect(width-110,64,98,48),"Skip"))
+            {
+                if (AdvanceDefense()) defense.Skip();
+                return;
+            }
+
+            DrawReticle(locked);
+            string status = Now < feedbackUntil ? feedback : locked ? "Locked" : "Aim or tap";
+            if (defense.EffectMs > 0)
+                status += $"   /   {AbilityName(defense.ActiveEffect)} {defense.EffectMs/1000f:0.0}s";
+            else if (defense.Energy < defense.Cost) status += "   /   Recharging";
+            else if (defense.ReloadMs > 0) status += $"   /   Ready in {defense.ReloadMs/1000f:0.0}s";
+            Chip(new Rect(width/2-147,height-116,294,34),status,Color.white);
+
+            float section = (width-42)/4;
+            float bottom = height-74;
+            if (Button(new Rect(12,bottom,section,62),$"Tool ›\n{defense.Tool}",false,!defense.Guided))
+            {
+                StopLink();
+                defense.CycleTool();
+                // A tool change keeps the same visible formation. Accept an immediate press.
+                if (presentedId >= 0) presentedId = defense.Revision;
+            }
+            if (Button(new Rect(18+section,bottom,section,62),"Next ability",false,!defense.Guided))
+                defense.CycleAbility();
+            string skill = AbilityName(defense.Ability);
+            if (defense.AbilityMs > 0) skill += $"\n{defense.AbilityMs/1000f:0.0}s";
+            if (Button(new Rect(24+2*section,bottom,section,62),skill,defense.NeedsAbility,defense.CanSupport))
+            {
+                if (AdvanceDefense() && defense.Activate()) { PlayCue(Cue.Guard); Note("Activated"); }
+                return;
+            }
+            var trigger = new Rect(30+3*section,bottom,section,62);
+            bool ready = defense.CanFire;
+            Fill(trigger,ready ? Mint : Tile);
+            Text(trigger,defense.Tool == Emitter.Echo ? "Hold Echo" : "Fire",18,ready ? Navy : Soft,true);
+            Event e = Event.current;
+            if (e.type == EventType.MouseUp) StopLink();
+            if (e.type != EventType.MouseDown || e.button != 0) return;
+            if (trigger.Contains(e.mousePosition))
+            {
+                Shoot(room.Camera.pixelRect.center,true);
+                e.Use();
+            }
+            else if (e.mousePosition.y > 112 && e.mousePosition.y < height-78 &&
+                !(e.mousePosition.y >= height-116 && Math.Abs(e.mousePosition.x-width/2) < 147))
+            {
+                var p = GUI.matrix.MultiplyPoint3x4(e.mousePosition);
+                Shoot(new Vector2(p.x,Screen.height-p.y),false);
+                e.Use();
+            }
+        }
+    }
+}

@@ -6,7 +6,7 @@ using System.Text;
 
 namespace PulseArena
 {
-    /// <summary>Immutable receipts for one local Target Lab profile. No online authority or wallet.</summary>
+    /// <summary>Immutable receipts for one local solo profile. No online authority or wallet.</summary>
     public sealed class ResultStore
     {
         // The Unity player owns the directory. Serialize writes from all instances in this process.
@@ -39,6 +39,9 @@ namespace PulseArena
         {
             string payload = FormattableString.Invariant(
                 $"{Version}|{sequence}|{r.MatchId}|{r.Seed}|{r.Score}|{r.Hits}|{r.Attempts}|{r.BestStreak}|{r.Xp}|{r.Credits}");
+            if (r.Mode != SoloMode.TargetLab)
+                payload = FormattableString.Invariant(
+                    $"defense-v1|{sequence}|{r.MatchId}|{r.Seed}|{r.Score}|{r.Hits}|{r.Attempts}|{(int)r.Mode}|{(int)r.Result}|{r.ClearedStages}|{r.Defeated}|{r.Xp}|{r.Credits}");
             // Check accidental damage to local files. This is not a signature.
             using var sha = SHA256.Create();
             return payload + "|" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(payload)));
@@ -50,17 +53,21 @@ namespace PulseArena
             if (sequence == 0 || new FileInfo(path).Length > 512) return null;
             string text = File.ReadAllText(path, Encoding.UTF8);
             string[] fields = text.Split('|');
-            if (fields.Length != 11 || fields[0] != Version ||
+            bool defense = fields.Length == 14 && fields[0] == "defense-v1";
+            if ((!defense && (fields.Length != 11 || fields[0] != Version)) ||
                 Path.GetFileName(path) != Name(sequence, fields[2])) return null;
 
-            int[] values = new int[5];
+            int[] values = new int[defense ? 8 : 5];
             for (int i = 0; i < values.Length; i++)
                 if (!int.TryParse(fields[3+i], NumberStyles.Integer, CultureInfo.InvariantCulture, out values[i]))
                     return null;
 
             try
             {
-                var result = new MatchReceipt(fields[2], values[0], values[1], values[2], values[3], values[4]);
+                var result = defense ?
+                    new MatchReceipt(fields[2], values[0], (SoloMode)values[4], (Outcome)values[5],
+                        values[1], values[2], values[3], values[6], values[7]) :
+                    new MatchReceipt(fields[2], values[0], values[1], values[2], values[3], values[4]);
                 return Encode(sequence, result) == text ? result : null;
             }
             catch (ArgumentException) { return null; }

@@ -43,8 +43,37 @@ namespace PulseArena
         public int Hits { get; }
         public int Attempts { get; }
         public int BestStreak { get; }
-        public int Xp => 100 + 10 * Hits;
-        public int Credits => 10 + Hits;
+        public SoloMode Mode { get; }
+        public Outcome Result { get; }
+        public int ClearedStages { get; }
+        public int Defeated { get; }
+        public int Xp => Mode == SoloMode.TargetLab ? 100 + 10 * Hits :
+            100 + 10 * Defeated + 50 * ClearedStages;
+        public int Credits => 10 + (Mode == SoloMode.TargetLab ? Hits : Defeated + 2 * ClearedStages);
+
+        internal MatchReceipt(string id, int seed, SoloMode mode, Outcome result,
+            int score, int hits, int attempts, int cleared, int defeated)
+        {
+            ValidateId(id);
+            int stages = mode == SoloMode.Guardian ? 3 : 5;
+            int perStage = mode == SoloMode.Guardian ? 1 : 3;
+            if ((mode != SoloMode.DroneDefense && mode != SoloMode.Guardian) ||
+                (result != Outcome.Cleared && result != Outcome.ReactorLost && result != Outcome.Timeout) ||
+                cleared < 0 || cleared > stages || (result == Outcome.Cleared) != (cleared == stages) ||
+                defeated < cleared * perStage || defeated > Math.Min((cleared+1)*perStage, stages*perStage) ||
+                score != defeated * 100 + cleared * 250 || hits < 0 || hits > attempts ||
+                attempts > 600 || defeated > 3 * hits)
+                throw new ArgumentException("Invalid defense totals.");
+            MatchId = id;
+            Seed = seed;
+            Mode = mode;
+            Result = result;
+            Score = score;
+            Hits = hits;
+            Attempts = attempts;
+            ClearedStages = cleared;
+            Defeated = defeated;
+        }
 
         internal static void ValidateId(string id)
         {
@@ -299,7 +328,7 @@ namespace PulseArena
         }
 
         // The target must be ahead of the camera. Cross-product distance avoids cancellation at tangency.
-        public static bool Intersects(LabPoint eye, LabPoint direction, LabPoint target)
+        public static bool Intersects(LabPoint eye, LabPoint direction, LabPoint target, double radius = Radius)
         {
             double x = target.X - eye.X, y = target.Y - eye.Y, z = target.Z - eye.Z;
             double dx = direction.X, dy = direction.Y, dz = direction.Z;
@@ -309,7 +338,7 @@ namespace PulseArena
                 return false;
 
             double cx = y * dz - z * dy, cy = z * dx - x * dz, cz = x * dy - y * dx;
-            return cx * cx + cy * cy + cz * cz <= Radius * Radius * lengthSquared;
+            return cx * cx + cy * cy + cz * cz <= radius * radius * lengthSquared;
         }
     }
 }

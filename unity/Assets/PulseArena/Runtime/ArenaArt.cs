@@ -6,7 +6,7 @@ using Object = UnityEngine.Object;
 namespace PulseArena
 {
     // Geometry is constructed once. Anchor poses drive the arena in world metres.
-    internal sealed class ArenaArt : IDisposable
+    internal sealed partial class ArenaArt : IDisposable
     {
         readonly List<Mesh> meshes = new List<Mesh>();
         readonly List<Material> materials = new List<Material>();
@@ -25,6 +25,7 @@ namespace PulseArena
             guide = MaterialFor(shader);
             accent = MaterialFor(shader);
             var facets = MaterialFor(shader);
+            sourceShader = shader;
             pad = Part("Surface guide", Ring(.105f, .007f, 12), guide);
             crystal = Part("Prism", Gem(), facets);
             halo = Part("Focus ring", Ring(.083f, .0038f, 6), accent);
@@ -77,6 +78,7 @@ namespace PulseArena
 
         void Visible(bool playing)
         {
+            if (formation != null) formation.gameObject.SetActive(false);
             if (crystal.gameObject.activeSelf != playing)
             {
                 crystal.gameObject.SetActive(playing);

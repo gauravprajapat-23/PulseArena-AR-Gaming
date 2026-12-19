@@ -20,17 +20,46 @@ namespace UnityEngine
             return instance;
         }
 
+        public static Vector3? Aim;
         // A centred ray points at the first target. A tap in the left margin misses.
         public static Ray ScreenPointToRay(this Camera camera, Vector2 pixels) =>
             new Ray { origin = camera.transform.position,
-                direction = new Vector3(pixels.x < 100 ? -1 : 0, 0, 1) };
+                direction = Aim ?? new Vector3(pixels.x < 100 ? -1 : 0, 0, 1) };
+    }
+
+    public class GameObject : Object {}
+    public class AudioClip : Object
+    {
+        public float[] Samples;
+        public static AudioClip Create(string name, int length, int channels, int rate, bool stream) =>
+            new AudioClip();
+        public void SetData(float[] samples, int offset) => Samples = samples;
+    }
+
+    public class AudioSource : MonoBehaviour
+    {
+        public static readonly List<AudioClip> Played = new List<AudioClip>();
+        public float spatialBlend;
+        public bool playOnAwake;
+        void Awake() {}
+        public void PlayOneShot(AudioClip clip, float volume)
+        {
+            if (volume > 0) Played.Add(clip);
+        }
+        public void Stop() {}
+    }
+
+    public static class Handheld
+    {
+        public static int Vibrations;
+        public static void Vibrate() => Vibrations++;
     }
 
     public struct Ray { public Vector3 origin, direction; }
     public class Shader : Object { public bool isSupported = true; }
     public static class Resources { public static T Load<T>(string name) where T : new() => new T(); }
     public enum KeyCode { Escape }
-    public static class Input { public static bool GetKeyDown(KeyCode key) => false; }
+    public static class Input { public static bool Held; public static bool GetMouseButton(int button) => Held; public static bool GetKeyDown(KeyCode key) => false; }
     public static class SleepTimeout { public const int NeverSleep = -1, SystemSetting = -2; }
     public static class Screen
     {
@@ -116,6 +145,18 @@ namespace PulseArena
     {
         public ArenaArt(Shader shader) {}
         public Vector3 Center { get; private set; }
+        public static DefenseRound Current;
+        readonly Vector3[] targets = new Vector3[3];
+        public Vector3 EnemyCenter(int index) => targets[index];
+        public void PresentDefense(Transform anchor, DefenseRound game, bool still)
+        {
+            Current = game;
+            for (int i=0; i<3; i++)
+            {
+                var p = game.Position(i,still);
+                targets[i] = new Vector3((float)p.X,(float)p.Y,(float)p.Z);
+            }
+        }
         public void Hide() {}
         public void Scan(Pose p, bool ready) {}
         public void Present(Transform anchor, LabPoint p, float time, bool reducedMotion) =>

@@ -27,6 +27,10 @@ namespace PulseArena.Tests
             root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).FullName;
             Application.persistentDataPath = root;
             PlayerPrefs.Values.Clear();
+            HostScene.Aim = null;
+            Input.Held = false;
+            AudioSource.Played.Clear();
+            Handheld.Vibrations = 0;
             Application.isFocused = true;
             Permission.granted = true;
             AndroidJavaObject.thermal = 0;
@@ -107,11 +111,225 @@ namespace PulseArena.Tests
             Tap("Place");
             Advance();
             Assert.IsTrue(room.IsTracking);
-            Assert.IsTrue(GUI.Labels.ContainsKey("Pulse"));
+            Assert.IsTrue(GUI.Labels.ContainsKey("Pulse") || GUI.Labels.ContainsKey("Fire") || GUI.Labels.ContainsKey("Hold Echo"));
         }
 
         void Expect(string text) => Assert.IsTrue(GUI.Labels.Keys.Any(label => label.Contains(text)),
             text + " missing from " + string.Join(", ", GUI.Labels.Keys));
+
+        void StartMode(string mode)
+        {
+            Tap("Modes");
+            Tap(mode);
+            Tap("I’m 18+ and ready");
+            Place();
+        }
+
+        void AimAt(int index)
+        {
+            var pos = ArenaArt.Current.Position(index,PlayerPrefs.GetInt("reduceMotion",0) == 1);
+            HostScene.Aim = new Vector3((float)pos.X,(float)pos.Y-.16f,1+(float)pos.Z);
+        }
+
+        [TestCase("Drone Defense","defense",2750)]
+        [TestCase("Core Guardian","guardian",1050)]
+        public void DefensePlaythroughWithPauseAndRestart(string mode,string directory,int expected)
+        {
+            Tap("Options");
+            Tap("Reduced motion · Off");
+            Tap("High contrast · Off");
+            Tap("Back");
+            StartMode(mode);
+            var r = ArenaArt.Current;
+            var seconds = r.SecondsLeft;
+            Tap("Pause");
+            Advance(20);
+            Assert.AreEqual(seconds,r.SecondsLeft);
+            Tap("Clear to recalibrate");
+            Place();
+            background.backgroundRenderingEnabled = false;
+            Advance();
+            Expect("Round paused");
+            background.backgroundRenderingEnabled = true;
+            Tap("Clear to recalibrate");
+            Place();
+            Assert.AreSame(r,ArenaArt.Current);
+            Tap("Next ability");
+            for (int frame = 0; frame < 1200 && r.Result == Outcome.Pending; frame++)
+            {
+                if (!r.Between && (!r.Boss || r.Exposed) && r.ReloadMs == 0)
+                {
+                    int i = Enumerable.Range(0,3).First(n => r.At(n).Alive);
+                    var target = r.At(i);
+                    var tool = target.Kind == Drone.Sentinel ? target.Required : Emitter.Prism;
+                    for (int n=0; n<4 && r.Tool != tool; n++) Tap("Tool ›\n"+r.Tool);
+                    Assert.AreEqual(tool,r.Tool);
+                    if (r.Energy < r.Cost + 10 && r.CanSupport) Tap("Energy Bloom");
+                    if (r.CanFire)
+                    {
+                        AimAt(i);
+                        Tap("Fire");
+                    }
+                }
+                Advance();
+            }
+            Expect("Core secured");
+            Expect("local credits");
+            Assert.Greater(AudioSource.Played.Count,0);
+            Assert.AreEqual(expected,r.Score);
+            Assert.IsFalse(room.IsRunning);
+            string path = Path.Combine(root,directory);
+            var store = new ResultStore(path);
+            var saved = store.Latest();
+            Assert.AreEqual(Outcome.Cleared,saved.Result);
+            Assert.AreEqual(expected,saved.Score);
+            Assert.AreEqual(r.Receipt.Xp,saved.Xp);
+            Assert.IsFalse(store.Save(r.Receipt));
+            Tap("Repeat formation");
+            Place();
+            Assert.AreEqual(r.Seed,ArenaArt.Current.Seed);
+            Assert.AreNotEqual(r.MatchId,ArenaArt.Current.MatchId);
+            Assert.Zero(ArenaArt.Current.Score);
+            Tap("Pause");
+            Tap("End round");
+            Open();
+            Tap("Modes");
+            Tap(mode);
+            Expect($"LAST ROUND    {expected:N0} PTS");
+            Assert.AreEqual(1,Directory.GetFiles(path,"*.lab").Length);
+        }
+
+        [Test]
+        public void GuideUsesVisibleTargetsAndSupportsSkipOnReplay()
+        {
+            StartMode("Guided defense");
+            Expect("0/3");
+            Tap("Phase Guard");
+            Assert.IsFalse(ArenaArt.Current.Guard);
+            for (int i=0;i<3;i++)
+            {
+                AimAt(i);
+                Draw(EventType.MouseDown,new Vector2(200,155));
+                Draw(EventType.MouseUp,new Vector2(200,155));
+                Advance(5);
+                Assert.AreEqual(i+1,ArenaArt.Current.Kills);
+            }
+            Expect("Tap Phase Guard");
+            Tap("Phase Guard");
+            Assert.IsTrue(ArenaArt.Current.Guard);
+            Advance(20);
+            Expect("Wave 2/5");
+            Tap("Pause");
+            Tap("End round");
+            Tap("I’m 18+ and ready");
+            Place();
+            Expect("0/3");
+            Tap("Skip");
+            Assert.IsFalse(ArenaArt.Current.Guided);
+            Assert.Zero(ArenaArt.Current.Score);
+        }
+
+        [Test]
+        public void CueSamplesStayInRangeAndVibrationCanBeMuted()
+        {
+            using var audio = new DefenseSound(new GameObject());
+            foreach (Cue cue in Enum.GetValues(typeof(Cue))) audio.Play(cue,3,true);
+            Assert.AreEqual(5, AudioSource.Played.Count);
+            Assert.AreEqual(1,Handheld.Vibrations);
+            foreach (var clip in AudioSource.Played)
+            {
+                Assert.AreEqual(4410,clip.Samples.Length);
+                Assert.IsTrue(clip.Samples.All(x => x >= -1 && x <= 1));
+                Assert.IsTrue(clip.Samples.Any(x => x > .1f));
+                Assert.Less(Math.Abs(clip.Samples.Last()),.001f);
+            }
+            Tap("Options");
+            Tap("Haptics · Off");
+            Tap("Reduced motion · Off");
+            Expect("Haptics · Muted");
+            Tap("Back");
+            StartMode("Core Guardian");
+            Advance(31);
+            Assert.Less(ArenaArt.Current.Reactor,100);
+            Assert.AreEqual(1,Handheld.Vibrations);
+        }
+
+        [Test]
+        public void DefenseSaveFailureRetriesWithoutDoubleAward()
+        {
+            string path = Path.Combine(root,"guardian");
+            File.WriteAllText(path,"test");
+            StartMode("Core Guardian");
+            Advance(800);
+            Expect("Unsaved");
+            Tap("Play again");
+            Assert.IsFalse(room.IsRunning);
+            File.Delete(path);
+            Tap("Retry save");
+            Expect("Saved");
+            Assert.AreEqual(1,Directory.GetFiles(path,"*.lab").Length);
+            var store = new ResultStore(path);
+            var saved = store.Latest();
+            Assert.AreEqual(Outcome.ReactorLost,saved.Result);
+            Assert.IsFalse(store.Save(saved));
+            var file = Directory.GetFiles(path,"*.lab").Single();
+            File.WriteAllText(file,File.ReadAllText(file).Replace("defense-v1","changed"));
+            Assert.IsNull(store.Latest());
+            Assert.IsTrue(store.HasUnreadableResults);
+            Assert.Throws<InvalidDataException>(() => store.Save(saved));
+        }
+
+        [Test]
+        public void MuteEchoReleaseAndLossReplay()
+        {
+            Tap("Options");
+            Tap("Sound · 2/3");
+            Tap("Sound · 3/3");
+            Tap("Back");
+            StartMode("Drone Defense");
+            Tap("Tool ›\nPrism");
+            Tap("Tool ›\nArc");
+            AimAt(0);
+            var at = GUI.Labels["Hold Echo"].center;
+            Input.Held = true;
+            Draw(EventType.MouseDown,at);
+            Advance(5);
+            Input.Held = false;
+            Draw(EventType.MouseUp,at);
+            Assert.IsFalse(ArenaArt.Current.Linking);
+            var spent = ArenaArt.Current.Attempts;
+            Assert.Greater(spent,1);
+            Advance(20);
+            Assert.AreEqual(spent,ArenaArt.Current.Attempts);
+            Advance(800);
+            Expect("Reactor depleted");
+            Assert.Zero(AudioSource.Played.Count);
+            Tap("Play again");
+            Place();
+            Expect("Core 100%");
+        }
+
+        [TestCase(604,348,0)]
+        [TestCase(800,360,32)]
+        [TestCase(1280,800,48)]
+        public void DefenseControlsRespectLogicalInsets(int width, int height, int inset)
+        {
+            Screen.width = width;
+            Screen.height = height;
+            Screen.safeArea = new Rect(inset,0,width-inset,height);
+            Draw();
+            StartMode("Core Guardian");
+            float scale = Math.Min((width-inset)/604f,height/348f);
+            foreach (var rect in GUI.Labels.Values)
+            {
+                Assert.GreaterOrEqual(rect.x,0);
+                Assert.GreaterOrEqual(rect.y,0);
+                Assert.LessOrEqual((rect.x+rect.width)*scale,width-inset);
+                Assert.LessOrEqual(rect.yMax*scale,height);
+            }
+            Assert.GreaterOrEqual(GUI.Labels["Pause"].height,48);
+            Assert.GreaterOrEqual(GUI.Labels["Phase Guard"].height,48);
+        }
 
         [Test]
         public void CompleteRetryAndRestartWithoutServices()

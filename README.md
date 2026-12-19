@@ -1,5 +1,7 @@
 # Pulse Arena AR
 
+Choose **Modes** on the Unity opening screen. **Guided defense** teaches the first wave on the actual game board. [Drone Defense and Core Guardian](unity/DEFENSE.md) add five waves and a three-phase boss to the tabletop arena.
+
 **Target Lab** is a 60-second tabletop AR game for one player. Point a supported Android phone at a textured table, place the arena, then turn your phone to line up a floating crystal with the reticle. Tap **Pulse** to tag it. Each hit shifts the next target to a different position around the same real-world spot.
 
 The [native Android project](unity/README.md) uses Unity, AR Foundation and ARCore. It supports aiming with the phone and directly tapping the prism. The [WebXR experiment](prototype/target-lab/) is also available for a browser trial. Both use original geometry. Multiplayer belongs to a later phase.
@@ -16,7 +18,7 @@ The game measures room on the detected table and scales the eight target positio
 
 After a full minute, review accuracy, best streak, score and local rewards. **Play again** starts a new course. **Repeat same course** keeps the target order and resets the score, energy and clock. You can also select **Repeat course** on the opening screen after a restart. The new placement determines the physical scale.
 
-All eight [AR-P02 host checks](docs/qa/evidence/AR-P02.md) passed. The [G1 trial](docs/qa/evidence/G1.md), Unity import, Android APK and physical airplane-mode run remain pending.
+The [Target Lab](docs/qa/evidence/AR-P02.md) and [defense and Guardian](docs/qa/evidence/AR-P03.md) host suites passed. The [G1 trial](docs/qa/evidence/G1.md), Unity import, Android APK and physical airplane-mode run remain pending.
 
 ## Try the separate browser experiment on Android from Windows
 

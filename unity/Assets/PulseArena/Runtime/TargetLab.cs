@@ -16,7 +16,7 @@ namespace PulseArena
         LabPoint playPosition;
         bool reducedMotion, highContrast, locked, runActive;
         ResultStore store;
-        MatchReceipt latest;
+        MatchReceipt latest, defenseLatest;
         bool saveFailed, historyWarning, repeatLast;
         string message, feedback;
         long presentedId = -1;
@@ -36,6 +36,8 @@ namespace PulseArena
                 return;
             }
             art = new ArenaArt(shader);
+            volume = PlayerPrefs.GetInt("cueVolume", 2);
+            haptics = PlayerPrefs.GetInt("damageHaptics", 0) == 1;
             reducedMotion = PlayerPrefs.GetInt("reduceMotion", 0) == 1;
             highContrast = PlayerPrefs.GetInt("highContrast", 0) == 1;
             try
@@ -50,13 +52,24 @@ namespace PulseArena
         static bool StorageError(Exception e) => e is IOException || e is InvalidDataException ||
             e is UnauthorizedAccessException || e is System.Security.SecurityException;
 
+        ResultStore DefenseStore => new ResultStore(Path.Combine(Application.persistentDataPath,
+            mode == SoloMode.Guardian ? "guardian" : "defense"));
+
         void SaveResult()
         {
             try
             {
-                Results.Save(round.Receipt);
-                latest = round.Receipt;
-                historyWarning = false;
+                if (Defending)
+                {
+                    DefenseStore.Save(defense.Receipt);
+                    defenseLatest = defense.Receipt;
+                }
+                else
+                {
+                    Results.Save(round.Receipt);
+                    latest = round.Receipt;
+                    historyWarning = false;
+                }
                 saveFailed = false;
             }
             catch (Exception ex) when (StorageError(ex)) { saveFailed = true; }
@@ -65,7 +78,18 @@ namespace PulseArena
         void BeginScan(int? repeatSeed = null)
         {
             if (room.IsTooHot || art == null) return;
-            if (!runActive || round.Phase == LabPhase.Finished)
+            if (Defending)
+            {
+                if (!runActive || defense.Result != Outcome.Pending)
+                {
+                    saveFailed = false;
+                    defense = new DefenseRound(mode == SoloMode.Guardian,
+                        repeatSeed ?? Guid.NewGuid().GetHashCode(), tutorial);
+                    sound ??= new DefenseSound(gameObject);
+                    runActive = true;
+                }
+            }
+            else if (!runActive || round.Phase == LabPhase.Finished)
             {
                 if (!runActive && repeatLast && latest != null) repeatSeed = latest.Seed;
                 repeatLast = false;
@@ -88,7 +112,8 @@ namespace PulseArena
         {
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (screen == ScreenState.Active) Interrupt("manual", "Round paused.");
+                if (panel != MenuPanel.None) panel = MenuPanel.None;
+                else if (screen == ScreenState.Active) Interrupt("manual", "Round paused.");
                 else if (screen == ScreenState.Briefing) Application.Quit();
                 else Leave();
                 return;
@@ -106,17 +131,17 @@ namespace PulseArena
                 if (room.Anchor && room.IsTracking)
                 {
                     playPosition = Point(room.Camera.transform.position);
-                    if (!round.Calibrate(room.ClearanceMetres))
+                    if (!Defending && !round.Calibrate(room.ClearanceMetres))
                     {
                         Interrupt("anchor", "Find a wider, flat tabletop.");
                         return;
                     }
-                    if (!round.Start(Now))
+                    if (!(Defending ? defense.Start(Now,room.ClearanceMetres) : round.Start(Now)))
                     {
                         Interrupt("gap", "Time tracking was interrupted.");
                         return;
                     }
-                    trial.Write("placed", round, room.ThermalStatus);
+                    if (!Defending) trial.Write("placed", round, room.ThermalStatus);
                     screen = ScreenState.Active;
                 }
                 else
@@ -127,6 +152,7 @@ namespace PulseArena
                 }
             }
             if (screen != ScreenState.Active || !CheckTracking()) return;
+            if (Defending) { UpdateDefense(); return; }
             double now = Now;
             round.Tick(now);
             trial.Frame(now);
@@ -192,16 +218,19 @@ namespace PulseArena
         void Interrupt(string reason, string text)
         {
             if (screen != ScreenState.Active && screen != ScreenState.Scanning) return;
-            round.Pause();
+            if (Defending) defense.Pause();
+            else round.Pause();
             screen = ScreenState.Paused;
             message = text;
-            trial.Write("pause", round, room.ThermalStatus, reason);
+            if (!Defending) trial.Write("pause", round, room.ThermalStatus, reason);
             PowerDown();
         }
 
         void PowerDown()
         {
             pressedId = presentedId = -1;
+            StopLink();
+            sound?.Stop();
             art?.Hide();
             if (room) room.StopRoom();
             Screen.sleepTimeout = SleepTimeout.SystemSetting;
@@ -209,9 +238,11 @@ namespace PulseArena
 
         void Leave()
         {
-            if (runActive)
+            if (runActive && !Defending)
                 trial.Write("exit", round, room ? room.ThermalStatus : -1, "exit");
-            round.Cancel();
+            if (Defending) defense?.Cancel();
+            else round.Cancel();
+            panel = MenuPanel.None;
             runActive = false;
             screen = art != null ? ScreenState.Briefing : ScreenState.Failure;
             PowerDown();
@@ -230,6 +261,6 @@ namespace PulseArena
         }
 
         void OnDisable() => Leave();
-        void OnDestroy() => art?.Dispose();
+        void OnDestroy() { sound?.Dispose(); art?.Dispose(); }
     }
 }

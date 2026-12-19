@@ -10,8 +10,13 @@
     <PackageReference Include="NUnitLite" Version="3.14.0" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="$(PulseArenaAssets)/Runtime/Rules/DefenseRound.cs" Link="Runtime/DefenseRound.cs" />
+    <Compile Include="$(PulseArenaAssets)/Runtime/Rules/DroneShape.cs" Link="Runtime/DroneShape.cs" />
+    <Compile Include="$(PulseArenaAssets)/Runtime/DefenseController.cs" Link="Runtime/DefenseController.cs" />
+    <Compile Include="$(PulseArenaAssets)/Tests/Editor/DefenseTests.cs" Link="Tests/DefenseTests.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/TargetLab.cs" Link="Runtime/TargetLab.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/LabHud.cs" Link="Runtime/LabHud.cs" />
+    <Compile Include="$(PulseArenaAssets)/Runtime/DefenseSound.cs" Link="Runtime/DefenseSound.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/TrialLog.cs" Link="Runtime/TrialLog.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Rules/LabRound.cs" Link="Runtime/LabRound.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Rules/ResultStore.cs" Link="Runtime/ResultStore.cs" />

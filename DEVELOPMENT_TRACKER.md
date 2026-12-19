@@ -1,23 +1,23 @@
 # Pulse Arena AR — Development Tracker
-**Version 1.3 · 19 December 2026 · AR-P02 host verification complete · G1 open**
+**Version 1.4 · 19 December 2026 · AR-P03 host verification complete · G1 and G2 open**
 
 ## Execution rules
 - Attach evidence before closing a task. Use [verification gates](docs/qa/GATES.md) and the [run template](docs/qa/RECORD.md).
 - Status values: NOT STARTED, IN PROGRESS, BLOCKED, IMPLEMENTED (UNVERIFIED), HOST VERIFIED, VERIFIED, DEFERRED.
-- Dependencies are task IDs with AR-P prefix. Full verification requires verified dependencies. The owner authorized AR-P02 implementation and host testing while G1 is open. HOST VERIFIED records this narrower scope and grants no device or release approval.
+- Dependencies are task IDs with AR-P prefix. Full verification requires verified dependencies. HOST VERIFIED covers implementation and local regression while the Android build and physical trials remain pending. It grants no device or release approval.
 - Record evidence, device models, observed results and commit IDs. Simulated tests never substitute for real AR acceptance.
 - Keep CI, deployment, store publishing and paid services disabled until explicitly approved.
 
 ## Summary
-- Tasks: 79 across 11 phases. 5 verified, 8 host verified, 7 implemented awaiting verification, 2 blocked, 55 not started and 2 deferred.
-- All eight AR-P02 tasks passed their [host checks](docs/qa/evidence/AR-P02.md). The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
+- Tasks: 79 across 11 phases. 5 verified, 15 host verified, 7 implemented awaiting verification, 2 blocked, 48 not started and 2 deferred.
+- All eight [AR-P02](docs/qa/evidence/AR-P02.md) and seven [AR-P03](docs/qa/evidence/AR-P03.md) tasks have host evidence. The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
 
 | Phase | Name | Tasks | Status |
 |---|---|---:|---|
 | AR-P00 | Product baseline and feasibility | 5 | VERIFIED |
 | AR-P01 | AR foundation prototype | 9 | IN PROGRESS |
 | AR-P02 | Core rules and solo target practice | 8 | HOST VERIFIED |
-| AR-P03 | Drone survival and boss encounters | 7 | NOT STARTED |
+| AR-P03 | Drone survival and boss encounters | 7 | HOST VERIFIED |
 | AR-P04 | LAN and private rooms | 8 | NOT STARTED |
 | AR-P05 | Shared AR and local multiplayer modes | 7 | NOT STARTED |
 | AR-P06 | UI/UX and content production | 9 | NOT STARTED |
@@ -63,13 +63,13 @@
 ## AR-P03 — Drone survival and boss encounters
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
 |---|---|---|---|---|
-| AR-P03-01 | Create original virtual drone models | AR-P02-01 | Original assets with provenance and sensible mobile budgets | NOT STARTED |
-| AR-P03-02 | Wave scheduler and reactor defense | AR-P02-03 | Five reproducible waves, victory/failure transitions tested | NOT STARTED |
-| AR-P03-03 | Core Guardian boss phases | AR-P03-02 | Three readable phases; deterministic completion | NOT STARTED |
-| AR-P03-04 | Energy tools and support abilities | AR-P02-02, AR-P03-02 | Four balanced tools and abilities; cooldown tests | NOT STARTED |
-| AR-P03-05 | Drone HUD, effects and audio | AR-P03-01, AR-P03-03 | UI-13/14 on device; reduced-effects alternatives | NOT STARTED |
-| AR-P03-06 | Tutorial and replay flow | AR-P03-04, AR-P03-05 | Three valid target interactions plus ability; skip and replay | NOT STARTED |
-| AR-P03-07 | G2 offline solo acceptance | AR-P03-06, AR-P02-08 | All solo modes complete offline; pause/recovery and device performance verified | NOT STARTED |
+| AR-P03-01 | Create original virtual drone models | AR-P02-01 | [Original procedural hulls](unity/Assets/PulseArena/Runtime/Rules/DroneShape.cs) tested for size and triangle counts. [Provenance](LICENSE.md) recorded. Profile live renderer on Android. | HOST VERIFIED |
+| AR-P03-02 | Wave scheduler and reactor defense | AR-P02-03 | [Five waves](unity/Assets/PulseArena/Runtime/Rules/DefenseRound.cs) reproduce stages, damage, score, clear and loss with the same seed and inputs. | HOST VERIFIED |
+| AR-P03-03 | Core Guardian boss phases | AR-P03-02 | [Three Guardian phases](unity/Assets/PulseArena/Tests/Editor/DefenseTests.cs) test shield, warning, strike, recovery and completion. Check cue readability on device. | HOST VERIFIED |
+| AR-P03-04 | Energy tools and support abilities | AR-P02-02, AR-P03-02 | [Four tools and four abilities](unity/DEFENSE.md) cover costs, recharge, hold and release, shields and shared cooldowns. Playtest balance on hardware. | HOST VERIFIED |
+| AR-P03-05 | Drone HUD, effects and audio | AR-P03-01, AR-P03-03 | [UI-13 and UI-14](unity/Assets/PulseArena/Runtime/DefenseController.cs) and [generated audio](unity/Assets/PulseArena/Runtime/DefenseSound.cs) pass host checks for controls, effects and accessibility. Device rendering, sound and haptics pending. | HOST VERIFIED |
+| AR-P03-06 | Tutorial and replay flow | AR-P03-04, AR-P03-05 | [Guided defense](tests/host/OfflineLabTests.cs) requires three real game hit events and Phase Guard. Skip, replay, interruption and fresh match IDs tested. | HOST VERIFIED |
+| AR-P03-07 | G2 offline solo acceptance | AR-P03-06, AR-P02-08 | [Offline host run](docs/qa/evidence/AR-P03.md) passed for all three modes. Android airplane mode, force-close recovery, ten-minute performance and G2 approval remain pending. | HOST VERIFIED |
 
 ## AR-P04 — LAN and private rooms
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
@@ -154,7 +154,7 @@
 |---|---|---|
 | G0 | [Scope, device catalogue, toolchain, repository and QA evidence](docs/qa/evidence/G0.md) | VERIFIED |
 | G1 | [Physical AR prototype validation](docs/qa/evidence/G1.md) requires Android hardware | BLOCKED |
-| G2 | [Target Lab host checks](docs/qa/evidence/AR-P02.md) passed. Physical solo testing and remaining modes still pending | IN PROGRESS |
+| G2 | [Three solo modes passed host checks](docs/qa/evidence/AR-P03.md). Physical acceptance and performance pending | IN PROGRESS |
 | G3 | Multi-device LAN and spatial calibration validated | NOT STARTED |
 | G4 | UI, original content, progression and local persistence | NOT STARTED |
 | G5 | Release candidate acceptance | NOT STARTED |
@@ -166,7 +166,8 @@
 | 19 December 2026 | AR-P00-01 through AR-P00-05 | GitHub, vendor sources, local host | G0 verified | [Run record](docs/qa/evidence/G0.md) |
 | 19 December 2026 | AR-P01-01 through AR-P01-09 | Linux, Roslyn, Unity references, synthetic XR, ADB | Host checks passed. G1 blocked | [Trial 01](docs/qa/evidence/G1.md) |
 | 19 December 2026 | AR-P02-01 through AR-P02-08 | Linux, simulated AR, local files, IP sockets denied for C# | 55 C#, 11 Python and 15 browser regressions passed | [Host run](docs/qa/evidence/AR-P02.md) |
+| 19 December 2026 | AR-P03-01 through AR-P03-07 | Linux, simulated AR, local files, IP sockets denied for C# | 74 C#, 11 Python and 15 browser tests passed | [Solo evidence](docs/qa/evidence/AR-P03.md) |
 
 ## Outstanding validation
 
-Android builds and physical testing are deferred by request. G1 still requires the Unity import, ARM64 player and live AR trial. AR-P02-08 needs airplane-mode testing after setup, including actual camera tracking, readability, touch input and local persistence across force-close. Complete the other solo modes and performance tests before G2 approval.
+The Unity import, Android build and physical tests remain pending. G1 requires the live AR trial. G2 requires all three solo modes in airplane mode, including native controls, graphics and audio, pause and recovery, local save integrity across force-close and a measured ten-minute run. Use the [G2 checklist](docs/qa/evidence/AR-P03.md) and keep the gates open until device evidence exists.
