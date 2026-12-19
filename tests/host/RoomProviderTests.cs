@@ -151,6 +151,82 @@ namespace PulseArena.Tests
         }
 
         [Test]
+        public void MissingOrInvalidBoundaryBlocksPlacement()
+        {
+            var plane = Locate<ARPlaneManager>().plane;
+            plane.boundary = new Vector2[0];
+            Scan();
+            Assert.IsFalse(room.HasCandidate);
+            plane.boundary = new[] { new Vector2(float.NaN, 0), new Vector2(1, 1), new Vector2(0, -1) };
+            Advance();
+            Assert.IsFalse(room.HasCandidate);
+        }
+
+        [Test]
+        public void DiagonalEdgeUsesPerpendicularDistanceInPlaneSpace()
+        {
+            var plane = Locate<ARPlaneManager>().plane;
+            plane.transform.position = new Vector3 { x = 2, z = -1 };
+            plane.boundary = new[] { new Vector2(-.3f, 0), new Vector2(0, .3f),
+                new Vector2(.3f, 0), new Vector2(0, -.3f) };
+            var hit = Locate<ARRaycastManager>().hit;
+            hit.pose = new Pose(new Vector3 { x = 2.08f, z = -1 }, default);
+            Scan();
+            Assert.IsFalse(room.HasCandidate);
+            hit.pose = new Pose(plane.transform.position, default);
+            for (int i = 0; i < 5; ++i) Advance();
+            Locate<ARAnchorManager>().result.value.transform.position = plane.transform.position;
+            Assert.IsTrue(room.TryPlace());
+            Advance();
+            Assert.AreEqual(.3 / System.Math.Sqrt(2) - .03, room.ClearanceMetres, 1e-6);
+        }
+
+        [Test]
+        public void AnchorOffsetResizesCourseAndFurtherDriftBlocksPlay()
+        {
+            Locate<ARPlaneManager>().plane.transform.position = new Vector3 { x = -.20f };
+            Scan();
+            Locate<ARAnchorManager>().result.value.transform.position = new Vector3 { x = .06f };
+            Assert.IsTrue(room.TryPlace());
+            Advance();
+            Assert.AreEqual(.21, room.ClearanceMetres, 1e-6);
+            room.Anchor.position = new Vector3 { x = .07f };
+            Assert.IsTrue(room.IsTracking);
+            room.Anchor.position = new Vector3 { x = .09f };
+            Assert.IsFalse(room.IsTracking);
+            room.ClearPlacement();
+            Assert.Zero(room.ClearanceMetres);
+        }
+
+        [Test]
+        public void AnchorNearEdgeFailsEvenWhenRayWasValid()
+        {
+            Locate<ARPlaneManager>().plane.transform.position = new Vector3 { x = -.30f };
+            Scan();
+            Assert.IsTrue(room.TryPlace());
+            Locate<ARAnchorManager>().result.value.transform.position = new Vector3 { x = .04f };
+            Advance();
+            Assert.IsNull(room.Anchor);
+            Assert.IsFalse(room.IsPlacing);
+            Assert.Zero(room.ClearanceMetres);
+        }
+
+        [Test]
+        public void LargeTableCapsRadiusAndBoundaryChangesInvalidatePlacement()
+        {
+            Scan();
+            Assert.IsTrue(room.TryPlace());
+            Advance();
+            Assert.AreEqual(.30, room.ClearanceMetres);
+            var plane = Locate<ARPlaneManager>().plane;
+            plane.transform.position = new Vector3 { x = .92f };
+            Assert.IsFalse(room.IsTracking);
+            plane.transform.position = default;
+            plane.subsumedBy = new ARPlane();
+            Assert.IsFalse(room.IsTracking);
+        }
+
+        [Test]
         public void StaleFramesImmediatelyBlockInput()
         {
             Scan();

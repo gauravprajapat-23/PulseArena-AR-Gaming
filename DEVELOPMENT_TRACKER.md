@@ -1,22 +1,22 @@
 # Pulse Arena AR — Development Tracker
-**Version 1.2 · 19 December 2026 · AR-P01 in progress · G1 blocked**
+**Version 1.3 · 19 December 2026 · AR-P02 host verification complete · G1 open**
 
 ## Execution rules
 - Attach evidence before closing a task. Use [verification gates](docs/qa/GATES.md) and the [run template](docs/qa/RECORD.md).
-- Status values: NOT STARTED, IN PROGRESS, BLOCKED, IMPLEMENTED (UNVERIFIED), VERIFIED, DEFERRED.
-- Dependencies are task IDs with AR-P prefix. Independent work can proceed once dependencies are satisfied.
-- Record evidence, device models, observed results and commit IDs; simulated tests never substitute for real AR acceptance.
+- Status values: NOT STARTED, IN PROGRESS, BLOCKED, IMPLEMENTED (UNVERIFIED), HOST VERIFIED, VERIFIED, DEFERRED.
+- Dependencies are task IDs with AR-P prefix. Full verification requires verified dependencies. The owner authorized AR-P02 implementation and host testing while G1 is open. HOST VERIFIED records this narrower scope and grants no device or release approval.
+- Record evidence, device models, observed results and commit IDs. Simulated tests never substitute for real AR acceptance.
 - Keep CI, deployment, store publishing and paid services disabled until explicitly approved.
 
 ## Summary
-- Tasks: 79 across 11 phases. 5 verified, 7 implemented awaiting verification, 2 blocked, 63 not started and 2 deferred.
-- AR-P01-01 through AR-P01-07 have native source and host checks. Finish the [Unity build](unity/SETUP.md) and [physical Android trial](docs/qa/ANDROID_TRIAL.md) before signing off G1 or starting AR-P02.
+- Tasks: 79 across 11 phases. 5 verified, 8 host verified, 7 implemented awaiting verification, 2 blocked, 55 not started and 2 deferred.
+- All eight AR-P02 tasks passed their [host checks](docs/qa/evidence/AR-P02.md). The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
 
 | Phase | Name | Tasks | Status |
 |---|---|---:|---|
 | AR-P00 | Product baseline and feasibility | 5 | VERIFIED |
 | AR-P01 | AR foundation prototype | 9 | IN PROGRESS |
-| AR-P02 | Core rules and solo target practice | 8 | NOT STARTED |
+| AR-P02 | Core rules and solo target practice | 8 | HOST VERIFIED |
 | AR-P03 | Drone survival and boss encounters | 7 | NOT STARTED |
 | AR-P04 | LAN and private rooms | 8 | NOT STARTED |
 | AR-P05 | Shared AR and local multiplayer modes | 7 | NOT STARTED |
@@ -51,14 +51,14 @@
 ## AR-P02 — Core rules and solo target practice
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
 |---|---|---|---|---|
-| AR-P02-01 | Pure domain state machine | AR-P01-09 | Deterministic start, play, pause, end transitions covered by tests | NOT STARTED |
-| AR-P02-02 | Timer and energy model | AR-P02-01 | Monotonic tick, regeneration, cooldown and pause tests pass | NOT STARTED |
-| AR-P02-03 | Virtual objective event validation | AR-P02-01 | Membership, event ID and target-state validation tested | NOT STARTED |
-| AR-P02-04 | Scoring and result receipts | AR-P02-03 | Replay produces identical totals; duplicate events ignored | NOT STARTED |
-| AR-P02-05 | Target Lab level generation | AR-P02-02, AR-P02-03 | Seeded virtual targets bounded to calibrated region | NOT STARTED |
-| AR-P02-06 | Game HUD and accessibility controls | AR-P02-02 | UI-12 and pause controls usable; no flash required | NOT STARTED |
-| AR-P02-07 | Save and replay match results | AR-P02-04 | Local result persisted once; replay resets state | NOT STARTED |
-| AR-P02-08 | Run offline target lab regression | AR-P02-05, AR-P02-06, AR-P02-07 | Airplane-mode target lab succeeds on physical device | NOT STARTED |
+| AR-P02-01 | Pure domain state machine | AR-P01-09 | Deterministic start, pause, resume, cancellation and time expiry covered by [state tests](unity/Assets/PulseArena/Tests/Editor/LabRoundTests.cs). | HOST VERIFIED |
+| AR-P02-02 | Timer and energy model | AR-P02-01 | [Active clock and energy tests](unity/Assets/PulseArena/Tests/Editor/LabRoundTests.cs) pass for cooldown, delayed recovery, pauses and long gaps. | HOST VERIFIED |
+| AR-P02-03 | Virtual objective event validation | AR-P02-01 | [Local event checks](unity/Assets/PulseArena/Runtime/Rules/LabRound.cs) reject mismatched match or player IDs, repeated events and stale targets. | HOST VERIFIED |
+| AR-P02-04 | Scoring and result receipts | AR-P02-03 | [Replay tests](unity/Assets/PulseArena/Tests/Editor/LabRoundTests.cs) reproduce score, streak, XP and credit receipts from accepted events. | HOST VERIFIED |
+| AR-P02-05 | Target Lab level generation | AR-P02-02, AR-P02-03 | [Plane clearance](unity/Assets/PulseArena/Runtime/AR/RoomProvider.cs) and seeded layout keep the ring within simulated boundaries. Physical accuracy pending. | HOST VERIFIED |
+| AR-P02-06 | Game HUD and accessibility controls | AR-P02-02 | [UI-12 and pause](unity/Assets/PulseArena/Runtime/LabHud.cs) exercise shape and text lock cues, reduced motion and high contrast. [Host controls](tests/host/OfflineLabTests.cs) pass. Native touch and legibility pending. | HOST VERIFIED |
+| AR-P02-07 | Save and replay match results | AR-P02-04 | [Local saves](unity/Assets/PulseArena/Runtime/Rules/ResultStore.cs) survive reopening and reject duplicate awards. [Storage tests](tests/host/ResultStoreTests.cs) cover conflicting retries, damage, interruption and concurrency. | HOST VERIFIED |
+| AR-P02-08 | Run offline target lab regression | AR-P02-05, AR-P02-06, AR-P02-07 | [Offline controller regression](docs/qa/evidence/AR-P02.md) passed with IP sockets blocked. The original physical airplane-mode Target Lab test remains pending by request. | HOST VERIFIED |
 
 ## AR-P03 — Drone survival and boss encounters
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
@@ -154,7 +154,7 @@
 |---|---|---|
 | G0 | [Scope, device catalogue, toolchain, repository and QA evidence](docs/qa/evidence/G0.md) | VERIFIED |
 | G1 | [Physical AR prototype validation](docs/qa/evidence/G1.md) requires Android hardware | BLOCKED |
-| G2 | Offline solo modes verified | NOT STARTED |
+| G2 | [Target Lab host checks](docs/qa/evidence/AR-P02.md) passed. Physical solo testing and remaining modes still pending | IN PROGRESS |
 | G3 | Multi-device LAN and spatial calibration validated | NOT STARTED |
 | G4 | UI, original content, progression and local persistence | NOT STARTED |
 | G5 | Release candidate acceptance | NOT STARTED |
@@ -165,7 +165,8 @@
 | --- | --- | --- | --- | --- |
 | 19 December 2026 | AR-P00-01 through AR-P00-05 | GitHub, vendor sources, local host | G0 verified | [Run record](docs/qa/evidence/G0.md) |
 | 19 December 2026 | AR-P01-01 through AR-P01-09 | Linux, Roslyn, Unity references, synthetic XR, ADB | Host checks passed. G1 blocked | [Trial 01](docs/qa/evidence/G1.md) |
+| 19 December 2026 | AR-P02-01 through AR-P02-08 | Linux, simulated AR, local files, IP sockets denied for C# | 55 C#, 11 Python and 15 browser regressions passed | [Host run](docs/qa/evidence/AR-P02.md) |
 
 ## Outstanding validation
 
-No Unity Editor or physical Android handset was available for this run. Verify package resolution, the generated scene, the ARM64 APK, camera behavior, anchor stability, tracking recovery and frame times on the same revision. Keep AR-P02 gated until the results and any remediation are recorded. LAN testing and release work remain in their planned phases.
+Android builds and physical testing are deferred by request. G1 still requires the Unity import, ARM64 player and live AR trial. AR-P02-08 needs airplane-mode testing after setup, including actual camera tracking, readability, touch input and local persistence across force-close. Complete the other solo modes and performance tests before G2 approval.

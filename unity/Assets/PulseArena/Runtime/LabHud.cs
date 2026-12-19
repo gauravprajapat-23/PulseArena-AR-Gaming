@@ -7,10 +7,10 @@ namespace PulseArena
     public sealed partial class TargetLab
     {
         static readonly Color Navy = new Color(.028f, .061f, .107f, 1);
-        static readonly Color Panel = new Color(.066f, .126f, .19f, .97f);
+        Color Panel => highContrast ? Color.black : new Color(.066f, .126f, .19f, .97f);
         static readonly Color Tile = new Color(.11f, .20f, .29f);
         static readonly Color Mint = new Color(.36f, .97f, .81f);
-        static readonly Color Soft = new Color(.76f, .84f, .91f);
+        Color Soft => highContrast ? Color.white : new Color(.76f, .84f, .91f);
         static readonly Color Gold = new Color(1, .75f, .35f);
         GUIStyle textStyle;
         long pressedId = -1;
@@ -62,7 +62,7 @@ namespace PulseArena
         void Text(Rect rect, string value, int size, Color color, bool bold = false,
             TextAnchor align = TextAnchor.MiddleCenter)
         {
-            textStyle.fontSize = size;
+            textStyle.fontSize = highContrast && size < 20 ? size + 1 : size;
             textStyle.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
             textStyle.alignment = align;
             textStyle.normal.textColor = color;
@@ -80,6 +80,22 @@ namespace PulseArena
             return clicked;
         }
 
+        void Accessibility(float x, float y)
+        {
+            if (Button(new Rect(x,y,245,48), reducedMotion ? "Reduced motion · On" : "Reduced motion · Off"))
+            {
+                reducedMotion = !reducedMotion;
+                PlayerPrefs.SetInt("reduceMotion", reducedMotion ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+            if (Button(new Rect(x+259,y,245,48), highContrast ? "High contrast · On" : "High contrast · Off"))
+            {
+                highContrast = !highContrast;
+                PlayerPrefs.SetInt("highContrast", highContrast ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+        }
+
         void Menu()
         {
             float x = (width-556)/2, y = (height-316)/2;
@@ -92,20 +108,26 @@ namespace PulseArena
             {
                 case ScreenState.Briefing:
                     title = "Target Lab";
-                    detail = "Place a prism above a textured table. Aim and press Pulse, or tap the prism. Stay in one spot in a clear, private space. Camera access is needed for placement.";
+                    detail = "Stay in one spot in a clear, private space. Scan a textured table with the camera. Aim and press Pulse, or tap the prism.";
+                    if (historyWarning) detail += "\nSome local results could not be read.";
+                    else if (latest != null) detail = "Stay in one spot in a clear, private space. Scan a table with the camera, then tap the prism.";
                     action = "I’m 18+ and ready";
                     secondary = "Exit";
                     break;
                 case ScreenState.Paused:
                     title = "Round paused";
-                    detail = message + " Check your space before placing the arena again. Your time and score are saved for this round.";
+                    detail = message + " Check your space before placing again." +
+                        $"\n{round.Score:N0} points    /    {Math.Ceiling(round.SecondsLeft)} s remaining";
                     action = "Clear to recalibrate";
                     secondary = "End round";
                     break;
                 case ScreenState.Results:
                     title = round.Score.ToString("N0") + " points";
                     int accuracy = round.Attempts == 0 ? 0 : (int)Math.Round(100.0 * round.Hits / round.Attempts);
-                    detail = $"Round {trial.Number} complete    /    {round.Hits} hits    /    {accuracy}% accuracy\nCheck the table and your surroundings before playing again.";
+                    var receipt = round.Receipt;
+                    detail = $"Round {trial.Number}    /    {receipt.Hits} of {receipt.Attempts} hits    /    {accuracy}% accuracy" +
+                        $"\nBest streak   {receipt.BestStreak}    /    {receipt.Xp} XP    /    {receipt.Credits} local credits" +
+                        (saveFailed ? "\nUnsaved. Leaving will discard this result." : "\nSaved locally. Check your space before playing again.");
                     action = "Play again";
                     secondary = "Home";
                     break;
@@ -120,14 +142,26 @@ namespace PulseArena
             }
             if (room.IsTooHot) detail = "Let your phone cool down before starting another AR session.";
             Text(new Rect(x+26,y+42,504,50), title, 34, Color.white, true, TextAnchor.MiddleLeft);
-            Text(new Rect(x+26,y+94,504,92), detail, 17, Soft, false, TextAnchor.MiddleLeft);
-            if (screen == ScreenState.Briefing)
+            bool offerRepeat = screen == ScreenState.Briefing && latest != null && !historyWarning && !room.IsTooHot;
+            Text(new Rect(x+26,y+90,504,offerRepeat ? 48 : 96), detail, 17, Soft, false, TextAnchor.MiddleLeft);
+            if (offerRepeat)
             {
-                if (Button(new Rect(x+26,y+192,245,48), reducedMotion ? "Reduced motion · On" : "Reduced motion · Off"))
+                string option = repeatLast ? "Repeat course · On" : "Repeat course · Off";
+                if (Button(new Rect(x+26,y+138,504,48), $"Last round   {latest.Score:N0} pts    /    {option}", repeatLast))
+                    repeatLast = !repeatLast;
+            }
+            if (screen == ScreenState.Briefing || screen == ScreenState.Paused)
+                Accessibility(x+26, y+192);
+            else if (screen == ScreenState.Results)
+            {
+                if (saveFailed)
                 {
-                    reducedMotion = !reducedMotion;
-                    PlayerPrefs.SetInt("reduceMotion", reducedMotion ? 1 : 0);
-                    PlayerPrefs.Save();
+                    if (Button(new Rect(x+26,y+192,245,48), "Retry save")) SaveResult();
+                }
+                else if (Button(new Rect(x+26,y+192,245,48), "Repeat same course", false, !room.IsTooHot))
+                {
+                    BeginScan(round.Seed);
+                    return;
                 }
             }
             else if (settings && Button(new Rect(x+26,y+192,245,48), "Open Android settings"))
@@ -135,11 +169,8 @@ namespace PulseArena
                 room.OpenSettings();
                 message = room.Hint;
             }
-            else if (screen == ScreenState.Paused)
-                Text(new Rect(x+26,y+192,504,40), $"{round.Score} points    /    {Math.Ceiling(round.SecondsLeft)} s left",
-                    17, Gold, true, TextAnchor.MiddleLeft);
 
-            if (Button(new Rect(x+26,y+250,324,50), action, true, !room.IsTooHot && art != null && !room.IsUnsupported))
+            if (Button(new Rect(x+26,y+250,324,50), action, true, !room.IsTooHot && art != null && !room.IsUnsupported && !(screen == ScreenState.Results && saveFailed)))
                 BeginScan();
             if (Button(new Rect(x+362,y+250,168,50), secondary))
             {
@@ -152,10 +183,27 @@ namespace PulseArena
         void PlayHud()
         {
             bool live = screen == ScreenState.Active;
-            var info = new Rect(14,12,230,50);
-            Fill(info, Panel);
-            Text(info, live ? $"{round.Score} pts     /     {Math.Ceiling(round.SecondsLeft)} s" : "Table calibration",
-                19, Color.white, true);
+            if (live)
+            {
+                var energy = new Rect(14,12,152,50);
+                Fill(energy, Panel);
+                Text(new Rect(14,12,152,34), $"Energy  {(int)round.Energy}",16,Color.white,true);
+                Fill(new Rect(26,48,128,7), Tile);
+                Fill(new Rect(26,48,1.28f*(float)round.Energy,7), Mint);
+                var time = new Rect(width/2-63,12,126,50);
+                Fill(time,Panel);
+                int secs = (int)Math.Ceiling(round.SecondsLeft);
+                Text(time, $"{secs/60}:{secs%60:00}", 24, Color.white, true);
+                var score = new Rect(width-232,12,106,50);
+                Fill(score,Panel);
+                Text(score, $"{round.Score:N0} pts",16,Color.white,true);
+            }
+            else
+            {
+                var info = new Rect(14,12,230,50);
+                Fill(info,Panel);
+                Text(info, "Table calibration",19,Color.white,true);
+            }
             if (Button(new Rect(width-119,12,105,50), live ? "Pause" : "Cancel"))
             {
                 if (live) Interrupt("manual", "Round paused.");
@@ -174,11 +222,10 @@ namespace PulseArena
                 return;
             }
 
-            var energy = new Rect(14,height-76,140,62);
-            Fill(energy, Panel);
-            Text(new Rect(energy.x,energy.y+3,140,34), $"Energy  {(int)round.Energy}",16,Color.white,true);
-            Fill(new Rect(26,height-35,116,7), Tile);
-            Fill(new Rect(26,height-35,1.16f*(float)round.Energy,7), Mint);
+            var streak = new Rect(14,height-76,140,62);
+            Fill(streak, Panel);
+            Text(new Rect(14,height-76,140,31), "Tracking",15,Mint,true);
+            Text(new Rect(14,height-48,140,30), $"Streak  {round.Streak}",16,Color.white,true);
             var label = new Rect(164,height-76,width-342,62);
             Fill(label, Panel);
             string hint = Now < feedbackUntil ? feedback : round.Energy < 10 ? "Recharging…" :
@@ -210,6 +257,16 @@ namespace PulseArena
         {
             var color = onTarget ? Gold : Color.white;
             float radius = onTarget ? 13 : 18;
+            if (onTarget)
+            {
+                // Four corner brackets distinguish lock without relying on hue.
+                for (int i=-1; i<=1; i+=2)
+                    for (int j=-1; j<=1; j+=2)
+                    {
+                        Fill(new Rect(cross.x+i*19-5, cross.y+j*22-2,10,4),color);
+                        Fill(new Rect(cross.x+i*22-2, cross.y+j*19-5,4,10),color);
+                    }
+            }
             for (int sign=-1; sign<=1; sign+=2)
             {
                 var horizontal = new Rect(cross.x + sign*radius-5,cross.y-1.5f,10,3);

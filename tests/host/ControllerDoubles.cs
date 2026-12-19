@@ -1,0 +1,127 @@
+// Host inputs use logical HUD coordinates. No camera frames, native rendering or font shaping.
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using UnityEngine;
+
+namespace UnityEngine
+{
+    public static class HostScene
+    {
+        public static void Invoke(Object component, string method) =>
+            component.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(component, null);
+
+        public static T AddComponent<T>(this Object owner) where T : MonoBehaviour, new()
+        {
+            var instance = new T();
+            Object.Scene[typeof(T)] = instance;
+            Invoke(instance, "Awake");
+            return instance;
+        }
+
+        // A centred ray points at the first target. A tap in the left margin misses.
+        public static Ray ScreenPointToRay(this Camera camera, Vector2 pixels) =>
+            new Ray { origin = camera.transform.position,
+                direction = new Vector3(pixels.x < 100 ? -1 : 0, 0, 1) };
+    }
+
+    public struct Ray { public Vector3 origin, direction; }
+    public class Shader : Object { public bool isSupported = true; }
+    public static class Resources { public static T Load<T>(string name) where T : new() => new T(); }
+    public enum KeyCode { Escape }
+    public static class Input { public static bool GetKeyDown(KeyCode key) => false; }
+    public static class SleepTimeout { public const int NeverSleep = -1, SystemSetting = -2; }
+    public static class Screen
+    {
+        public static int width, height, sleepTimeout;
+        public static Rect safeArea;
+    }
+    public static class PlayerPrefs
+    {
+        public static readonly Dictionary<string,int> Values = new Dictionary<string,int>();
+        public static int GetInt(string key, int fallback) => Values.TryGetValue(key, out int v) ? v : fallback;
+        public static void SetInt(string key, int value) => Values[key] = value;
+        public static void Save() {}
+    }
+
+    public enum EventType { Repaint, MouseDown, MouseUp, Used }
+    public class Event
+    {
+        public static Event current = new Event();
+        public int button;
+        public EventType type;
+        public Vector2 mousePosition;
+        public void Use() => type = EventType.Used;
+    }
+
+    public struct Matrix4x4
+    {
+        Vector3 origin, scale;
+        public static Matrix4x4 TRS(Vector3 t, Quaternion q, Vector3 s) =>
+            new Matrix4x4 { origin = t, scale = s };
+        public Vector3 MultiplyPoint3x4(Vector3 v) =>
+            new Vector3(origin.x + v.x * scale.x, origin.y + v.y * scale.y, 0);
+    }
+    public struct Color
+    {
+        public Color(float r, float g, float b, float a = 1) {}
+        public static Color black => default;
+        public static Color white => default;
+    }
+    public static class Mathf { public static float Min(float a, float b) => Math.Min(a,b); }
+    public enum FontStyle { Normal, Bold }
+    public enum TextClipping { Clip }
+    public enum TextAnchor { MiddleCenter, MiddleLeft }
+    public class RectOffset {}
+    public class GUIContent { public static GUIContent none => null; }
+    public class Texture2D { public static Texture2D whiteTexture => null; }
+    public class GUIStyle
+    {
+        public GUIStyle(GUIStyle source) {}
+        public static GUIStyle none => null;
+        public GUIStyle normal => this;
+        public Color textColor;
+        public FontStyle fontStyle;
+        public TextAnchor alignment;
+        public TextClipping clipping;
+        public RectOffset padding;
+        public bool wordWrap, richText;
+        public int fontSize;
+    }
+    public class GUISkin { public GUIStyle label; }
+    public static class GUI
+    {
+        public static GUISkin skin = new GUISkin();
+        public static Matrix4x4 matrix;
+        public static Color color;
+        public static bool enabled = true;
+        public static readonly Dictionary<string,Rect> Labels = new Dictionary<string,Rect>();
+        public static void Label(Rect r, string s, GUIStyle style) => Labels[s] = r;
+        public static void DrawTexture(Rect r, Texture2D t) {}
+        public static bool Button(Rect r, GUIContent content, GUIStyle style)
+        {
+            var e = Event.current;
+            if (!enabled || e.type != EventType.MouseUp || !r.Contains(e.mousePosition)) return false;
+            e.Use();
+            return true;
+        }
+    }
+}
+
+namespace PulseArena
+{
+    // Only the anchor-relative position matters for the controller ray test.
+    internal sealed class ArenaArt
+    {
+        public ArenaArt(Shader shader) {}
+        public Vector3 Center { get; private set; }
+        public void Hide() {}
+        public void Scan(Pose p, bool ready) {}
+        public void Present(Transform anchor, LabPoint p, float time, bool reducedMotion) =>
+            Center = new Vector3(anchor.position.x + (float)p.X, anchor.position.y + (float)p.Y,
+                anchor.position.z + (float)p.Z);
+        public void Focus(bool locked) {}
+        public void Dispose() {}
+    }
+}

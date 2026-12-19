@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using UnityEngine;
 
 namespace PulseArena
@@ -13,7 +14,10 @@ namespace PulseArena
         ArenaArt art;
         ScreenState screen;
         LabPoint playPosition;
-        bool reducedMotion, locked, runActive;
+        bool reducedMotion, highContrast, locked, runActive;
+        ResultStore store;
+        MatchReceipt latest;
+        bool saveFailed, historyWarning, repeatLast;
         string message, feedback;
         long presentedId = -1;
         double feedbackUntil;
@@ -33,21 +37,45 @@ namespace PulseArena
             }
             art = new ArenaArt(shader);
             reducedMotion = PlayerPrefs.GetInt("reduceMotion", 0) == 1;
+            highContrast = PlayerPrefs.GetInt("highContrast", 0) == 1;
+            try
+            {
+                latest = Results.Latest();
+                historyWarning = Results.HasUnreadableResults;
+            }
+            catch (Exception ex) when (StorageError(ex)) { historyWarning = true; }
         }
 
-        void BeginScan()
+        ResultStore Results => store ??= new ResultStore(Path.Combine(Application.persistentDataPath, "target-lab"));
+        static bool StorageError(Exception e) => e is IOException || e is InvalidDataException ||
+            e is UnauthorizedAccessException || e is System.Security.SecurityException;
+
+        void SaveResult()
+        {
+            try
+            {
+                Results.Save(round.Receipt);
+                latest = round.Receipt;
+                historyWarning = false;
+                saveFailed = false;
+            }
+            catch (Exception ex) when (StorageError(ex)) { saveFailed = true; }
+        }
+
+        void BeginScan(int? repeatSeed = null)
         {
             if (room.IsTooHot || art == null) return;
-            if (!runActive)
+            if (!runActive || round.Phase == LabPhase.Finished)
             {
-                round.Reset();
+                if (!runActive && repeatLast && latest != null) repeatSeed = latest.Seed;
+                repeatLast = false;
+                var id = Guid.NewGuid();
+                round.Reset(id.ToString("N"), repeatSeed ?? (id.GetHashCode() & int.MaxValue),
+                    LabRound.DefaultClearance);
+                saveFailed = false;
+                if (runActive) trial.Next();
+                else trial.Begin(round, room.ThermalStatus);
                 runActive = true;
-                trial.Begin(round, room.ThermalStatus);
-            }
-            else if (round.Phase == LabPhase.Finished)
-            {
-                round.Reset();
-                trial.Next();
             }
             screen = ScreenState.Scanning;
             feedbackUntil = 0;
@@ -78,6 +106,11 @@ namespace PulseArena
                 if (room.Anchor && room.IsTracking)
                 {
                     playPosition = Point(room.Camera.transform.position);
+                    if (!round.Calibrate(room.ClearanceMetres))
+                    {
+                        Interrupt("anchor", "Find a wider, flat tabletop.");
+                        return;
+                    }
                     if (!round.Start(Now))
                     {
                         Interrupt("gap", "Time tracking was interrupted.");
@@ -152,6 +185,7 @@ namespace PulseArena
             screen = ScreenState.Results;
             trial.Write("round", round, room.ThermalStatus);
             PowerDown();
+            SaveResult();
             return true;
         }
 
@@ -177,6 +211,7 @@ namespace PulseArena
         {
             if (runActive)
                 trial.Write("exit", round, room ? room.ThermalStatus : -1, "exit");
+            round.Cancel();
             runActive = false;
             screen = art != null ? ScreenState.Briefing : ScreenState.Failure;
             PowerDown();

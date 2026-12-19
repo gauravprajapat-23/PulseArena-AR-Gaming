@@ -1,8 +1,9 @@
 using System;
+using System.Collections.Generic;
 
 namespace PulseArena
 {
-    public enum LabPhase { Ready, Playing, Paused, Finished }
+    public enum LabPhase { Ready, Playing, Paused, Finished, Cancelled }
 
     public readonly struct LabPoint
     {
@@ -16,9 +17,70 @@ namespace PulseArena
         }
     }
 
+    // Local input only. The caller resolves the ray against the current virtual target.
+    // A remote peer must never be trusted to supply a hit flag.
+    public readonly struct LabEvent
+    {
+        public readonly string MatchId, Member;
+        public readonly long EventId, TargetId;
+        public readonly bool Hit;
+
+        public LabEvent(string matchId, string member, long eventId, long targetId, bool hit)
+        {
+            MatchId = matchId;
+            Member = member;
+            EventId = eventId;
+            TargetId = targetId;
+            Hit = hit;
+        }
+    }
+
+    public sealed class MatchReceipt
+    {
+        public string MatchId { get; }
+        public int Seed { get; }
+        public int Score { get; }
+        public int Hits { get; }
+        public int Attempts { get; }
+        public int BestStreak { get; }
+        public int Xp => 100 + 10 * Hits;
+        public int Credits => 10 + Hits;
+
+        internal static void ValidateId(string id)
+        {
+            if (string.IsNullOrEmpty(id) || id.Length > 64)
+                throw new ArgumentException("Invalid match identifier.", nameof(id));
+            foreach (char c in id)
+                if (!(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' ||
+                    c >= '0' && c <= '9' || c == '-' || c == '_'))
+                    throw new ArgumentException("Invalid match identifier.", nameof(id));
+        }
+
+        public MatchReceipt(string matchId, int seed, int score, int hits, int attempts, int bestStreak)
+        {
+            ValidateId(matchId);
+            if (attempts < 0 || attempts > 150 || hits < 0 || hits > attempts ||
+                bestStreak < 0 || bestStreak > hits || (hits > 0 && bestStreak == 0) ||
+                hits > bestStreak * (attempts - hits + 1) ||
+                score < hits * 100 || score > hits * 200 || score % 25 != 0)
+                throw new ArgumentException("Invalid Target Lab totals.");
+            MatchId = matchId;
+            Seed = seed;
+            Score = score;
+            Hits = hits;
+            Attempts = attempts;
+            BestStreak = bestStreak;
+        }
+    }
+
     /// <summary>Single-player Target Lab rules. Positions are in metres, clock inputs in monotonic seconds.</summary>
     public sealed class LabRound
     {
+        public const string SoloMember = "guest";
+        public const double MinimumClearance = .15;
+        public const double DefaultClearance = .30;
+        const double Footprint = .105; // Outer radius of the placement ring.
+
         public const double Radius = 0.074;
         public const double MovementLimit = 0.45;
 
@@ -40,6 +102,10 @@ namespace PulseArena
             new LabPoint(.18, .17, -.02), new LabPoint(-.17, .14, .01)
         };
 
+        readonly LabPoint[] layout = new LabPoint[Slots.Length];
+        readonly List<LabEvent> accepted = new List<LabEvent>();
+        readonly HashSet<long> eventIds = new HashSet<long>();
+        int sequence;
         long lastTick;
         long elapsed;
         long lastPulse;
@@ -49,25 +115,68 @@ namespace PulseArena
         public double SecondsLeft => (Duration - elapsed) / (double)Units;
         public double Energy => energy / (double)Units;
         public bool CanPulse => Phase == LabPhase.Playing && energy >= PulseCost && elapsed - lastPulse >= Cooldown;
+        public string MatchId { get; private set; }
+        public int Seed { get; private set; }
+        public MatchReceipt Receipt { get; private set; }
+        public int BestStreak { get; private set; }
         public int Hits { get; private set; }
         public int Attempts { get; private set; }
         public int Score { get; private set; }
         public int Streak { get; private set; }
-        public LabPoint Offset => Slots[Hits % Slots.Length];
+        public LabPoint Offset => layout[Hits % layout.Length];
 
         // Bind input to a specific presentation, even when a miss or recalibration reuses the same slot.
         public long TargetId { get; private set; }
 
         public LabRound() => Reset();
 
-        public void Reset()
+        public void Reset() => Reset("lab-" + (++sequence), 0, DefaultClearance);
+
+        public void Reset(string matchId, int seed, double clearanceMetres)
         {
+            MatchReceipt.ValidateId(matchId);
+            if (!ValidClearance(clearanceMetres))
+                throw new ArgumentOutOfRangeException(nameof(clearanceMetres));
+            MatchId = matchId;
+            Seed = seed;
+            Receipt = null;
+            BestStreak = 0;
+            accepted.Clear();
+            eventIds.Clear();
             TargetId++;
             Phase = LabPhase.Ready;
             Hits = Attempts = Score = Streak = 0;
             elapsed = lastTick = 0;
             lastPulse = -Cooldown;
             energy = MaxEnergy;
+            Calibrate(clearanceMetres);
+        }
+
+        static bool ValidClearance(double metres) => metres >= MinimumClearance && metres < double.PositiveInfinity;
+
+        // The inscribed radius of the tracked surface must include the entire placement ring.
+        // Keep the first target centred. Shuffle the remaining seven using a fixed algorithm
+        // so identical seeds yield identical layouts on Mono and IL2CPP.
+        public bool Calibrate(double clearanceMetres)
+        {
+            if ((Phase != LabPhase.Ready && Phase != LabPhase.Paused) || !ValidClearance(clearanceMetres))
+                return false;
+            double scale = Math.Min(1, (clearanceMetres - Footprint) / .19);
+            for (int i = 0; i < Slots.Length; ++i)
+            {
+                LabPoint point = Slots[i];
+                layout[i] = new LabPoint(point.X * scale, point.Y, point.Z * scale);
+            }
+            uint state = unchecked((uint)Seed);
+            for (int i = layout.Length - 1; i > 1; --i)
+            {
+                state = unchecked(state * 1664525u + 1013904223u);
+                int j = 1 + (int)((state >> 8) % (uint)i);
+                LabPoint saved = layout[i];
+                layout[i] = layout[j];
+                layout[j] = saved;
+            }
+            return true;
         }
 
         static bool TryClock(double nowSeconds, out long timestamp)
@@ -100,6 +209,16 @@ namespace PulseArena
             TargetId++;
         }
 
+        // Leaving an incomplete match is terminal and cannot create a completion award.
+        public void Cancel()
+        {
+            if (Phase == LabPhase.Cancelled || Phase == LabPhase.Finished) return;
+            Phase = LabPhase.Cancelled;
+            TargetId++;
+            accepted.Clear();
+            eventIds.Clear();
+        }
+
         public void Tick(double nowSeconds)
         {
             if (Phase != LabPhase.Playing)
@@ -117,23 +236,32 @@ namespace PulseArena
             long regenTime = Math.Max(0, elapsed - regenStart);
             energy = Math.Min(MaxEnergy, energy + regenTime * RechargePerSecond);
             if (elapsed == Duration)
+            {
                 Phase = LabPhase.Finished;
+                Receipt = ReplayReceipt();
+            }
         }
 
         /// <returns>-1 for rejected input, 0 for a miss, or the number of points earned.</returns>
-        public int Pulse(long targetId, bool hit, double nowSeconds)
+        public int Pulse(long targetId, bool hit, double nowSeconds) =>
+            Pulse(new LabEvent(MatchId, SoloMember, targetId, targetId, hit), nowSeconds);
+
+        public int Pulse(LabEvent input, double nowSeconds)
         {
-            if (targetId != TargetId)
+            if (Phase != LabPhase.Playing || input.MatchId != MatchId || input.Member != SoloMember ||
+                input.EventId <= 0 || eventIds.Contains(input.EventId) || input.TargetId != TargetId)
                 return -1;
             Tick(nowSeconds);
             if (!CanPulse)
                 return -1;
 
+            eventIds.Add(input.EventId);
+            accepted.Add(input);
             lastPulse = elapsed;
             energy -= PulseCost;
             Attempts++;
             TargetId++;
-            if (!hit)
+            if (!input.Hit)
             {
                 Streak = 0;
                 return 0;
@@ -141,9 +269,27 @@ namespace PulseArena
 
             Hits++;
             Streak++;
-            int points = Math.Min(200, 100 + 25 * (Streak - 1));
+            BestStreak = Math.Max(BestStreak, Streak);
+            int points = Points(Streak);
             Score += points;
             return points;
+        }
+
+        static int Points(int streak) => Math.Min(200, 100 + 25 * (streak - 1));
+
+        // Fold only events admitted by this round. Never read HUD totals or grant rewards here.
+        public MatchReceipt ReplayReceipt()
+        {
+            if (Phase != LabPhase.Finished) return null;
+            int score = 0, hits = 0, streak = 0, best = 0;
+            foreach (LabEvent input in accepted)
+            {
+                if (!input.Hit) { streak = 0; continue; }
+                hits++;
+                score += Points(++streak);
+                best = Math.Max(best, streak);
+            }
+            return new MatchReceipt(MatchId, Seed, score, hits, accepted.Count, best);
         }
 
         public static bool WithinStationaryLimit(LabPoint initial, LabPoint current)

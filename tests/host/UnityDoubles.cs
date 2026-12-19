@@ -1,4 +1,4 @@
-// Only the Unity and Android calls used by RoomProvider and TrialLog are represented here.
+// Selected Unity and Android services for the offline host suite.
 // These doubles exercise state transitions. Camera rendering and JNI require a device.
 using System;
 using System.Collections;
@@ -60,16 +60,30 @@ namespace UnityEngine
 
     public struct Vector2
     {
+        public float x, y;
+        public Vector2(float x, float y) { this.x = x; this.y = y; }
+        public static implicit operator Vector3(Vector2 a) => new Vector3(a.x, a.y, 0);
     }
 
     public struct Rect
     {
-        public Vector2 center => default;
+        public float x, y, width, height;
+        public Rect(float x, float y, float w, float h)
+        {
+            this.x = x;
+            this.y = y;
+            width = w;
+            height = h;
+        }
+        public float yMax => y + height;
+        public Vector2 center => new Vector2(x + width/2, y + height/2);
+        public bool Contains(Vector2 p) => p.x >= x && p.y >= y && p.x < x + width && p.y < yMax;
     }
 
     public struct Vector3
     {
         public float x, y, z;
+        public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
         public static Vector3 up => new Vector3
         {
             y = 1
@@ -99,6 +113,7 @@ namespace UnityEngine
 
     public struct Quaternion
     {
+        public static Quaternion identity => default;
         public static Quaternion LookRotation(Vector3 a, Vector3 b) => default;
     }
 
@@ -111,8 +126,9 @@ namespace UnityEngine
         }
     }
 
-    public class Transform
+    public class Transform : Object
     {
+        public Vector3 InverseTransformPoint(Vector3 p) => p - position;
         public Vector3 position, up = Vector3.up, forward = new Vector3
         {
             z = 1
@@ -131,6 +147,9 @@ namespace UnityEngine
 
     public static class Application
     {
+        public static int targetFrameRate;
+        public static string persistentDataPath;
+        public static void Quit() {}
         public static bool isFocused = true;
         public static string buildGUID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
         public static string identifier = "test";

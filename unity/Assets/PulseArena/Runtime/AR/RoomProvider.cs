@@ -45,6 +45,9 @@ namespace PulseArena
         public bool HasCandidate { get; private set; }
         public Pose Candidate { get; private set; }
         public Transform Anchor => placed && anchor != null ? anchor.transform : null;
+        public double ClearanceMetres { get; private set; }
+        const double PlacementInset = .03;
+        const double DriftInset = .01;
         public int ThermalStatus { get; private set; } = -1;
         public bool IsTooHot => ThermalStatus >= 3;
         public bool IsTracking => IsRunning && PauseReason.Length == 0;
@@ -77,6 +80,9 @@ namespace PulseArena
                 if (placed && (anchor == null || anchor.trackingState != TrackingState.Tracking ||
                     !((anchor.transform.position - initialAnchor).sqrMagnitude <= .15f * .15f)))
                     return "Room alignment changed. Place the arena again.";
+                if (placed && PlaneRadius(planes.GetPlane(surface), anchor.transform.position) <
+                    ClearanceMetres + DriftInset)
+                    return "The tracked table area changed. Place closer to its centre.";
                 return string.Empty;
             }
         }
@@ -245,6 +251,14 @@ namespace PulseArena
                         PlacementFailed();
                         return;
                     }
+                    // The anchor may resolve away from the raycast, or the boundary may have changed.
+                    double radius = PlaneRadius(planes.GetPlane(surface), initialAnchor);
+                    if (radius < LabRound.MinimumClearance + PlacementInset)
+                    {
+                        PlacementFailed();
+                        return;
+                    }
+                    ClearanceMetres = Math.Min(LabRound.DefaultClearance, radius - PlacementInset);
                     placed = true;
                     IsPlacing = false;
                     Hint = "Arena placed.";
@@ -255,19 +269,56 @@ namespace PulseArena
             if (Now >= nextScan) ScanSurface();
         }
 
+        // AR Foundation reports the boundary in plane-local X/Z metres. Borrow the array only
+        // for this call. An interior test also rejects anchors just outside a concave boundary.
+        static double PlaneRadius(ARPlane plane, Vector3 point)
+        {
+            if (!plane || plane.subsumedBy || plane.trackingState != TrackingState.Tracking ||
+                plane.alignment != PlaneAlignment.HorizontalUp ||
+                !(Vector3.Dot(plane.transform.up, Vector3.up) >= .94f)) return 0;
+            var polygon = plane.boundary;
+            if (polygon.Length < 3) return 0;
+            Vector3 local = plane.transform.InverseTransformPoint(point);
+            if (!(Math.Abs(local.y) <= .05f)) return 0;
+            double x = local.x, z = local.z;
+            bool inside = false;
+            double nearest = double.PositiveInfinity;
+            var a = polygon[polygon.Length - 1];
+            for (int i = 0; i < polygon.Length; i++)
+            {
+                var b = polygon[i];
+                double dx = (double)b.x - a.x, dz = (double)b.y - a.y;
+                if ((a.y > z) != (b.y > z) && x < a.x + (z - a.y) * dx / dz)
+                    inside = !inside;
+                double px = x - a.x, pz = z - a.y;
+                double lengthSquared = dx * dx + dz * dz;
+                double t = lengthSquared == 0 ? 0 :
+                    Math.Max(0, Math.Min(1, (px * dx + pz * dz) / lengthSquared));
+                px -= dx * t;
+                pz -= dz * t;
+                nearest = Math.Min(nearest, px * px + pz * pz);
+                a = b;
+            }
+            return inside && nearest < double.PositiveInfinity ? Math.Sqrt(nearest) : 0;
+        }
+
         void ScanSurface()
         {
+            bool nearEdge = false;
             var centre = Camera.pixelRect.center;
             if (rays.Raycast(centre, hits, TrackableType.PlaneWithinPolygon))
             {
                 foreach (var hit in hits)
                 {
                     ARPlane plane = planes.GetPlane(hit.trackableId);
-                    if (!plane || plane.subsumedBy || plane.trackingState != TrackingState.Tracking ||
-                        plane.alignment != PlaneAlignment.HorizontalUp ||
-                        !(Vector3.Dot(plane.transform.up, Vector3.up) >= .94f) ||
-                        !(hit.distance >= .65f && hit.distance <= 2.25f)) continue;
+                    if (!(hit.distance >= .65f && hit.distance <= 2.25f)) continue;
                     Vector3 point = hit.pose.position;
+                    double radius = PlaneRadius(plane, point);
+                    if (radius < LabRound.MinimumClearance + PlacementInset)
+                    {
+                        nearEdge |= radius > 0;
+                        continue;
+                    }
                     Vector3 facing = Vector3.ProjectOnPlane(Camera.transform.forward, Vector3.up);
                     if (!(facing.sqrMagnitude > .01f) || !(point.sqrMagnitude < float.PositiveInfinity)) continue;
                     double now = Now;
@@ -286,7 +337,8 @@ namespace PulseArena
                 }
             }
             HasCandidate = false;
-            Hint = "Scan a flat, textured table from 0.65 to 2.25 m away.";
+            Hint = nearEdge ? "Aim nearer the centre of a wider table." :
+                "Scan a flat, textured table from 0.65 to 2.25 m away.";
         }
 
         public bool TryPlace()
@@ -340,6 +392,7 @@ namespace PulseArena
         {
             placementId++;
             IsPlacing = placed = HasCandidate = false;
+            ClearanceMetres = 0;
             RemoveAnchor(anchor);
             anchor = null;
             nextScan = 0;

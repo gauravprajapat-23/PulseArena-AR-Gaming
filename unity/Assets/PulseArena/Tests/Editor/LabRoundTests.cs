@@ -212,5 +212,178 @@ namespace PulseArena.Tests
             Assert.IsFalse(LabRound.WithinStationaryLimit(origin, new LabPoint(.3, .3, .3)));
             Assert.IsFalse(LabRound.WithinStationaryLimit(origin, new LabPoint(0, double.NaN, 0)));
         }
+
+        [Test]
+        public void OnlyCurrentGuestEventsCanAdvanceTheRound()
+        {
+            var r = Playing();
+            var current = r.TargetId;
+            string match = r.MatchId;
+            foreach (var invalid in new[]
+            {
+                new LabEvent("other", LabRound.SoloMember, 1, current, true),
+                new LabEvent(match, "visitor", 1, current, true),
+                new LabEvent(match, LabRound.SoloMember, 0, current, true),
+                new LabEvent(match, LabRound.SoloMember, -1, current, true),
+                new LabEvent(match, LabRound.SoloMember, 1, current + 1, true)
+            })
+                Assert.AreEqual(-1, r.Pulse(invalid, 5));
+
+            Assert.AreEqual(LabPhase.Playing, r.Phase);
+            Assert.AreEqual(60, r.SecondsLeft);
+            Assert.AreEqual(100, r.Energy);
+            Assert.AreEqual(0, r.Attempts);
+            Assert.AreEqual(100, r.Pulse(new LabEvent(match, LabRound.SoloMember, 1, current, true), 0));
+            // Even a new target cannot reuse the ID of an accepted event.
+            Assert.AreEqual(-1, r.Pulse(new LabEvent(match, LabRound.SoloMember, 1, r.TargetId, true), .4));
+            Assert.AreEqual(-1, r.Pulse(new LabEvent(match, LabRound.SoloMember, 2, current, true), .4));
+            Assert.AreEqual(1, r.Attempts);
+            Assert.AreEqual(90, r.Energy);
+            Assert.AreEqual(125, r.Pulse(new LabEvent(match, LabRound.SoloMember, 2, r.TargetId, true), .4));
+        }
+
+        [Test]
+        public void ReceiptReplaysOnlyAdmittedPulsesAndSurvivesReset()
+        {
+            var r = new LabRound();
+            r.Reset("run_01", -42, .30);
+            Assert.IsNull(r.Receipt);
+            Assert.IsTrue(r.Start(0));
+            bool[] hits = { true, true, false, true, true, true, true, true, true };
+            for (int i = 0; i < hits.Length; ++i)
+            {
+                var input = new LabEvent(r.MatchId, LabRound.SoloMember, 500 + i, r.TargetId, hits[i]);
+                Assert.GreaterOrEqual(r.Pulse(input, i * .4), 0);
+                Assert.AreEqual(-1, r.Pulse(input, i * .4));
+            }
+
+            Assert.IsNull(r.ReplayReceipt());
+            Advance(r, 3200, 60000);
+            var receipt = r.Receipt;
+            Assert.IsNotNull(receipt);
+            for (int i = 0; i < 2; ++i)
+            {
+                var copy = r.ReplayReceipt();
+                Assert.AreEqual("run_01", copy.MatchId);
+                Assert.AreEqual(-42, copy.Seed);
+                Assert.AreEqual(1175, copy.Score);
+                Assert.AreEqual(r.Score, copy.Score);
+                Assert.AreEqual(9, copy.Attempts);
+                Assert.AreEqual(8, copy.Hits);
+                Assert.AreEqual(6, copy.BestStreak);
+                Assert.AreEqual(180, copy.Xp);
+                Assert.AreEqual(18, copy.Credits);
+            }
+            r.Reset("run_02", -42, .30);
+            Assert.IsNull(r.Receipt);
+            Assert.AreEqual(0, r.BestStreak);
+            Assert.AreEqual(1175, receipt.Score);
+            r.Start(61);
+            Assert.AreEqual(-1, r.Pulse(new LabEvent(receipt.MatchId, LabRound.SoloMember, 500, r.TargetId, true), 61));
+            Assert.AreEqual(100, r.Pulse(new LabEvent(r.MatchId, LabRound.SoloMember, 500, r.TargetId, true), 61));
+        }
+
+        [Test]
+        public void PauseCannotMintReceiptOrSpendTime()
+        {
+            var r = Playing();
+            Advance(r, 0, 59900);
+            r.Pause();
+            r.Tick(120);
+            Assert.IsNull(r.Receipt);
+            Assert.IsNull(r.ReplayReceipt());
+            Assert.IsTrue(r.Start(120));
+            r.Tick(120.1);
+            var receipt = r.Receipt;
+            Assert.AreEqual(0, receipt.Attempts);
+            Assert.AreEqual(0, receipt.Score);
+            r.Pause();
+            r.Tick(150);
+            Assert.AreSame(receipt, r.Receipt);
+            Assert.AreEqual(LabPhase.Finished, r.Phase);
+        }
+
+        static LabPoint[] Course(int seed, double clearance)
+        {
+            var r = new LabRound();
+            r.Reset("course", seed, clearance);
+            Assert.IsTrue(r.Start(0));
+            var points = new LabPoint[8];
+            for (int i = 0; i < points.Length; i++)
+            {
+                LabPoint p = points[i] = r.Offset;
+                double radius = System.Math.Sqrt(p.X * p.X + p.Z * p.Z);
+                Assert.LessOrEqual(radius + .105, clearance);
+                Assert.That(p.Y, Is.InRange(.12, .22));
+                Assert.Greater(r.Pulse(r.TargetId, true, i * .4), 0);
+            }
+            Assert.AreEqual(points[0], r.Offset);
+            CollectionAssert.AllItemsAreUnique(points);
+            return points;
+        }
+
+        [Test]
+        public void SeedsRepeatWithinMeasuredClearance()
+        {
+            foreach (double clearance in new[] { .15, .21, .29, .30, 1.0 })
+            {
+                foreach (int seed in new[] { int.MinValue, -1, 0, 1, int.MaxValue })
+                    CollectionAssert.AreEqual(Course(seed, clearance), Course(seed, clearance));
+                CollectionAssert.AreNotEqual(Course(7, clearance), Course(8, clearance));
+            }
+        }
+
+        [Test]
+        public void RecalibrationOnlyAllowedBeforeStartOrWhilePaused()
+        {
+            var r = Playing();
+            r.Pulse(r.TargetId, true, 0);
+            LabPoint original = r.Offset;
+            Assert.IsFalse(r.Calibrate(.15));
+            Assert.AreEqual(original, r.Offset);
+            r.Pause();
+            foreach (double bad in new[] { .149, double.NaN, double.PositiveInfinity, -1 })
+            {
+                Assert.IsFalse(r.Calibrate(bad));
+                Assert.Throws<System.ArgumentOutOfRangeException>(() => r.Reset("new", 9, bad));
+                Assert.AreEqual(original, r.Offset);
+            }
+            Assert.IsTrue(r.Calibrate(.15));
+            Assert.AreEqual(original.Y, r.Offset.Y);
+            Assert.AreNotEqual(original, r.Offset);
+            Assert.AreEqual(100, r.Score);
+            Assert.IsTrue(r.Start(5));
+            Advance(r, 5000, 65000);
+            Assert.IsFalse(r.Calibrate(.30));
+        }
+
+        [Test]
+        public void AbandoningAPausedRoundCannotGrantOrResumeIt()
+        {
+            var round = Playing();
+            round.Pulse(round.TargetId, true, 0);
+            round.Pause();
+            round.Cancel();
+            round.Cancel();
+            Assert.AreEqual(LabPhase.Cancelled, round.Phase);
+            Assert.IsFalse(round.Start(10));
+            Assert.IsFalse(round.Calibrate(.3));
+            Assert.IsNull(round.ReplayReceipt());
+            Assert.IsNull(round.Receipt);
+            round.Reset();
+            Assert.IsTrue(round.Start(12));
+            Assert.Zero(round.Score);
+        }
+
+        [Test]
+        public void InvalidIdentifiersAndImpossibleTotalsAreRejected()
+        {
+            foreach (var id in new[] { null, "", "../outside", "a|b", new string('x', 65) })
+                Assert.Throws<System.ArgumentException>(() => new MatchReceipt(id, 0, 0, 0, 0, 0));
+            Assert.Throws<System.ArgumentException>(() => new MatchReceipt("a", 0, 100, 2, 1, 1));
+            Assert.Throws<System.ArgumentException>(() => new MatchReceipt("a", 0, 150, 3, 3, 3));
+            Assert.Throws<System.ArgumentException>(() => new MatchReceipt("a", 0, 300, 3, 3, 1));
+            Assert.Throws<System.ArgumentException>(() => new MatchReceipt("a", 0, 125, 0, 1, 0));
+        }
     }
 }

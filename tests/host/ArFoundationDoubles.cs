@@ -78,6 +78,11 @@ namespace UnityEngine.XR.ARFoundation
 
     public class ARPlane : MonoBehaviour
     {
+        public Vector2[] boundary =
+        {
+            new Vector2(-.5f, -.5f), new Vector2(.5f, -.5f),
+            new Vector2(.5f, .5f), new Vector2(-.5f, .5f)
+        };
         public ARPlane subsumedBy;
         public PlaneAlignment alignment;
         public TrackingState trackingState;

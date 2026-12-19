@@ -10,7 +10,13 @@ The [native Android project](unity/README.md) uses Unity, AR Foundation and ARCo
 2. Follow the [build guide](unity/SETUP.md) to run EditMode tests and build the debug APK. Windows PowerShell commands are included.
 3. Use a [certified Android phone](docs/DEVICES.md) and the [device checklist](docs/qa/ANDROID_TRIAL.md). In a clear private space, stay in one spot, scan a textured table and press **Place** when the ring turns green. Play three 60-second rounds using **Play again**. Stop on the third results screen to collect the measurements.
 
-**Verification status** — The native source has passed host checks. The Unity import, Android APK and physical AR trial are pending. See [G1 evidence and blockers](docs/qa/evidence/G1.md).
+## Solo practice
+
+The game measures room on the detected table and scales the eight target positions to fit. Use **High contrast** or **Reduced motion** before starting or while paused. A lock changes the reticle shape and displays a text cue. Pausing freezes the clock and requires a fresh placement.
+
+After a full minute, review accuracy, best streak, score and local rewards. **Play again** starts a new course. **Repeat same course** keeps the target order and resets the score, energy and clock. You can also select **Repeat course** on the opening screen after a restart. The new placement determines the physical scale.
+
+All eight [AR-P02 host checks](docs/qa/evidence/AR-P02.md) passed. The [G1 trial](docs/qa/evidence/G1.md), Unity import, Android APK and physical airplane-mode run remain pending.
 
 ## Try the separate browser experiment on Android from Windows
 
