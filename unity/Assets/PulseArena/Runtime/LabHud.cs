@@ -36,6 +36,7 @@ namespace PulseArena
                         wordWrap = true, padding = new RectOffset(), richText = false,
                         clipping = TextClipping.Clip
                     };
+                if (panel == MenuPanel.Lan) { DrawLan(); return; }
                 if (screen == ScreenState.Scanning || screen == ScreenState.Active)
                 {
                     var center = room.Camera ? room.Camera.pixelRect.center : new Vector2(Screen.width/2f, Screen.height/2f);

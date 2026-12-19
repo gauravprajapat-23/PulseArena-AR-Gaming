@@ -8,9 +8,9 @@ namespace UnityEngine
 {
     public static class HostScene
     {
-        public static void Invoke(Object component, string method) =>
+        public static void Invoke(Object component, string method, params object[] args) =>
             component.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(component, null);
+                .Invoke(component, args);
 
         public static T AddComponent<T>(this Object owner) where T : MonoBehaviour, new()
         {
@@ -118,7 +118,7 @@ namespace UnityEngine
         public bool wordWrap, richText;
         public int fontSize;
     }
-    public class GUISkin { public GUIStyle label; }
+    public class GUISkin { public GUIStyle label, textField; }
     public static class GUI
     {
         public static GUISkin skin = new GUISkin();
@@ -127,6 +127,7 @@ namespace UnityEngine
         public static bool enabled = true;
         public static readonly Dictionary<string,Rect> Labels = new Dictionary<string,Rect>();
         public static void Label(Rect r, string s, GUIStyle style) => Labels[s] = r;
+        public static string TextField(Rect r, string text, int length, GUIStyle style) => text;
         public static void DrawTexture(Rect r, Texture2D t) {}
         public static bool Button(Rect r, GUIContent content, GUIStyle style)
         {
@@ -140,6 +141,16 @@ namespace UnityEngine
 
 namespace PulseArena
 {
+    public sealed partial class TargetLab
+    {
+        // Supply a real loopback room without opening a discovery socket in the UI test.
+        internal void AttachTestLan(LanRoom attached)
+        {
+            lan = attached;
+            page = NetworkPage.Room;
+        }
+    }
+
     // Only the anchor-relative position matters for the controller ray test.
     internal sealed class ArenaArt
     {

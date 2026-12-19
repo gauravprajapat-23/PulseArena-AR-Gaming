@@ -152,7 +152,8 @@ namespace PulseArena
         public int Attempts { get; private set; }
         public int Score { get; private set; }
         public int Streak { get; private set; }
-        public LabPoint Offset => layout[Hits % layout.Length];
+        public LabPoint Offset => Slot(Hits);
+        internal LabPoint Slot(int index) => layout[index % layout.Length];
 
         // Bind input to a specific presentation, even when a miss or recalibration reuses the same slot.
         public long TargetId { get; private set; }

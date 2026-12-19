@@ -125,6 +125,109 @@ namespace PulseArena.Tests
             Place();
         }
 
+        [Test]
+        public void LanSprintRequiresPlacementAndStopsOnTrackingLoss()
+        {
+            Tap("Modes");
+            Tap("LAN rooms");
+            Tap("Join room");
+            Expect("Six-digit code");
+            Tap("Back");
+            Tap("Create room");
+            Expect("Open private room");
+            Assert.IsFalse(room.IsRunning);
+
+            using var tcp = TcpLanTransport.Listen("127.0.0.1",0);
+            using var host = LanRoom.Host(tcp,"001234");
+            using var peer = LanRoom.Join(TcpLanTransport.Connect("127.0.0.1",tcp.Port),"001234");
+            bool submitted = false, calibrated = false;
+            for (int i=0; i<1000 && !host.Ready(2); i++)
+            {
+                host.Poll(0);
+                peer.Poll(0);
+                if (peer.Connected && !calibrated) calibrated = peer.SetPlaced(true);
+                if (peer.Placed(peer.Self) && !submitted) submitted = peer.SetReady(true);
+                System.Threading.Thread.Sleep(1);
+            }
+            Assert.IsTrue(host.Ready(2));
+            game.AttachTestLan(host);
+            Draw();
+            Tap("Start sprint");
+            Assert.AreEqual(LanPhase.Lobby,host.Phase);
+            Tap("I’m 18+ · Scan table");
+            ARSession.state = ARSessionState.SessionTracking;
+            Advance(6);
+            Tap("Place");
+            Advance();
+            Assert.IsTrue(host.Placed(1));
+            Assert.IsFalse(host.CanStart);
+            Tap("Ready");
+            Assert.IsTrue(host.CanStart);
+            Tap("Start sprint");
+            Advance();
+            Tap("Pulse");
+            Advance();
+            Assert.AreEqual(100,host.Score(1));
+            background.backgroundRenderingEnabled = false;
+            Advance();
+            Assert.IsFalse(host.Ready(1));
+            Assert.IsFalse(host.Placed(1));
+            Assert.IsFalse(host.CanPlay);
+            Assert.IsFalse(room.IsRunning);
+            Expect("Tracking interrupted");
+            Tap("End room");
+            Assert.AreEqual(LanPhase.Closed,host.Phase);
+            Assert.IsNull(host.RoomCode);
+            Assert.IsFalse(Directory.Exists(Results) && Directory.EnumerateFiles(Results).Any());
+            Tap("Back");
+            Expect("Target Lab");
+        }
+
+        [Test]
+        public void LanPeerRequiresHostConfirmationAndUnplacesOnFocusLoss()
+        {
+            Tap("Modes");
+            Tap("LAN rooms");
+            using var tcp = TcpLanTransport.Listen("127.0.0.1",0);
+            using var host = LanRoom.Host(tcp,"558800");
+            using var peer = LanRoom.Join(TcpLanTransport.Connect("127.0.0.1",tcp.Port),"558800");
+            game.AttachTestLan(peer);
+            void ExchangeUntil(Func<bool> reached)
+            {
+                for (int i=0; i<1000 && !reached(); i++)
+                {
+                    host.Poll((long)(Time.realtimeSinceStartupAsDouble*1000));
+                    HostScene.Invoke(game,"Update");
+                    System.Threading.Thread.Sleep(1);
+                }
+                Assert.IsTrue(reached());
+                Draw();
+            }
+            ExchangeUntil(() => peer.Connected);
+            Assert.IsTrue(host.SetPlaced(true) && host.SetReady(true));
+            Tap("I’m 18+ · Scan table");
+            ARSession.state = ARSessionState.SessionTracking;
+            Advance(6);
+            Tap("Place");
+            Advance();
+            ExchangeUntil(() => peer.Placed(2));
+            Tap("Ready");
+            ExchangeUntil(() => host.CanStart && peer.Ready(2));
+            Assert.IsFalse(GUI.Labels.ContainsKey("Start sprint"));
+            Assert.IsTrue(host.Start());
+            ExchangeUntil(() => peer.CanPlay);
+            Tap("Pulse");
+            Assert.AreEqual(0,peer.Score(2));
+            ExchangeUntil(() => peer.Score(2) == 100);
+            Assert.AreEqual(100,host.Score(2));
+            HostScene.Invoke(game,"OnApplicationFocus",false);
+            ExchangeUntil(() => !host.Placed(2));
+            Assert.IsFalse(room.IsRunning);
+            Tap("Leave room");
+            ExchangeUntil(() => !host.Online(2));
+            Assert.IsTrue(host.Connected);
+        }
+
         void AimAt(int index)
         {
             var pos = ArenaArt.Current.Position(index,PlayerPrefs.GetInt("reduceMotion",0) == 1);

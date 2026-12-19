@@ -5,7 +5,7 @@ namespace PulseArena
 {
     public sealed partial class TargetLab
     {
-        enum MenuPanel { None, Modes, Options }
+        enum MenuPanel { None, Modes, Options, Lan }
         MenuPanel panel;
         SoloMode mode;
         DefenseRound defense;
@@ -112,11 +112,12 @@ namespace PulseArena
 
         void SelectPanel(float x, float y)
         {
-            Text(new Rect(x+26,y+10,360,48), panel == MenuPanel.Modes ? "Solo modes" : "Effects and controls",
+            Text(new Rect(x+26,y+10,230,48), panel == MenuPanel.Modes ? "Play" : "Effects and controls",
                 25,Color.white,true,TextAnchor.MiddleLeft);
             if (Button(new Rect(x+415,y+10,115,48),"Back")) { panel = MenuPanel.None; return; }
             if (panel == MenuPanel.Modes)
             {
+                if (Button(new Rect(x+224,y+10,180,48),"LAN rooms",true)) { EnterLan(); return; }
                 if (Button(new Rect(x+26,y+70,504,49),"Target Lab",mode == SoloMode.TargetLab))
                     Choose(SoloMode.TargetLab,false);
                 if (Button(new Rect(x+26,y+129,504,49),"Drone Defense",mode == SoloMode.DroneDefense && !tutorial))

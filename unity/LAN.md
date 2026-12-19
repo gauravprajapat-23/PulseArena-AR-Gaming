@@ -1,0 +1,26 @@
+# LAN Sprint
+
+Choose **Modes → LAN rooms** in the native Unity scene. Two to four adults can compete for the same sequence of virtual prisms. Each player stays in one clear spot and places the game on their own textured tabletop. The phones share a target number and scoreboard. Shared physical alignment belongs to AR-P05.
+
+Use a trusted, private IPv4 Wi-Fi network or hotspot that allows devices to communicate. The room uses unencrypted local traffic. No account or internet service is required by the game protocol. Install the app and required AR services before disconnecting the network from the internet.
+
+## Start a room
+
+1. On one phone, choose **Create room**. Confirm the address belongs to Wi-Fi or the hotspot. Use **Next interface** or type the phone’s private address if necessary. Tap **Open private room**.
+2. Share the displayed address and six-digit code in person. Keep any leading zeros. The host is P1.
+3. On the other phones, choose **Join room → Find nearby**. Select the host address. If several interfaces are available, tap **Via** to change the discovery interface. If the host does not appear, enter its address directly. Enter the code and tap **Connect**.
+4. On each phone, check the surrounding area, choose **I’m 18+ · Scan table**, allow the camera and gently aim at a clear textured surface. Tap **Place** when the ring is stable. After placement is acknowledged, tap **Ready**. The lobby shows placement, readiness, score and time since the last update.
+5. Once every occupied seat is ready, P1 can tap **Start sprint**. New players cannot enter a running round.
+
+## Play and recover
+
+- Aim at the prism and press **Pulse**, or tap the prism. The host awards 100 points to the first valid hit it processes for that target. The next target then appears for everyone. Pulses have a 400 ms cooldown. Network delay can favor the host.
+- The host runs a 60-second clock. **Pause** releases your camera and clears placement and readiness. Losing tracking, moving too far or leaving the app also interrupts play. Scan, place and ready up again. The clock continues while a player is away. At least two ready players are required to score. An asterisk marks an inactive seat.
+- After a lost connection, tap **Rejoin** within the countdown. The host reserves a disconnected seat for 15 seconds. Successful rejoin restores the score and requires fresh placement. Closing the app loses the in-memory ticket. **Leave room** gives up the seat.
+- **End room** closes the session for everyone. A silent host failure leads to timeout and expiry. There is no host migration. At the results screen P1 can choose **Rematch**. Connected seats stay in the room. Everyone places again. LAN results are temporary and give no solo rewards.
+
+## If the room is missing
+
+Check that both phones use the same private network and the same game version. Allow local network access when required. Discovery uses UDP 42741. A manual address and code bypass discovery but still require TCP 42740. Guest networks, client isolation and some hotspots block peer traffic. Use another trusted network if necessary. Keep these ports private. After repeated code errors, wait 15 seconds before trying again.
+
+The [Android setup](Assets/Editor/AndroidSetup.cs) enables the internet permission for sockets. The [LAN controller](Assets/PulseArena/Runtime/LanController.cs) starts networking only on a room action. Camera frames, audio, room geometry, coordinates and personal names stay out of game messages. A six-digit code limits casual entry. Anyone able to observe or alter the traffic could compromise a session. See the [protocol review and pending handset tests](../docs/qa/evidence/AR-P04.md).

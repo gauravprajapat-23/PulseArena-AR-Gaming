@@ -1,0 +1,291 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+
+namespace PulseArena.Tests
+{
+    // No sockets or wall-clock sleeps. Emulate a lossy link underneath reliable TCP.
+    // Separately inject application replays, which TCP itself would not deliver.
+    public sealed class LanImpairmentTests
+    {
+        sealed class Clock
+        {
+            public long Now;
+            public int Sent, Retries;
+
+            public long Arrival(long tail)
+            {
+                int n = ++Sent;
+                int delay = 20 + (n * 3 % 4) * 20;
+                if (n % 5 == 0)
+                {
+                    // Lose the first transmission. Subsequent bytes queue behind its retry.
+                    Retries++;
+                    delay += 120;
+                }
+                return Math.Max(tail, Now + delay);
+            }
+        }
+
+        sealed class Endpoint : ILanTransport
+        {
+            sealed class Route
+            {
+                public Endpoint Other;
+                public int RemoteId;
+                public long Tail;
+            }
+
+            readonly Clock clock;
+            readonly Dictionary<int,Route> routes = new Dictionary<int,Route>();
+            readonly List<(long Due, LanEvent Item)> incoming = new List<(long, LanEvent)>();
+            readonly Queue<LanEvent> events = new Queue<LanEvent>();
+            int nextConnection;
+            public string LastCommand, LastSnapshot;
+            public int ServerId { get; private set; }
+
+            public Endpoint(Clock clock) { this.clock = clock; }
+
+            public Endpoint Dial()
+            {
+                int id = ++nextConnection;
+                var peer = new Endpoint(clock) { ServerId = id };
+                routes[id] = new Route { Other = peer, RemoteId = 1 };
+                peer.routes[1] = new Route { Other = this, RemoteId = id };
+                events.Enqueue(new LanEvent(LanEventKind.Connected,id));
+                peer.events.Enqueue(new LanEvent(LanEventKind.Connected,1));
+                return peer;
+            }
+
+            public void Poll()
+            {
+                // Queue insertion order preserves the ordering of equal arrival times.
+                for (int i = 0; i < incoming.Count;)
+                {
+                    if (incoming[i].Due > clock.Now) { i++; continue; }
+                    events.Enqueue(incoming[i].Item);
+                    incoming.RemoveAt(i);
+                }
+            }
+
+            public bool TryRead(out LanEvent item)
+            {
+                if (events.Count != 0) { item = events.Dequeue(); return true; }
+                item = default;
+                return false;
+            }
+
+            public bool Send(int connection, string payload)
+            {
+                if (!routes.TryGetValue(connection,out var route)) return false;
+                if (payload.StartsWith("PA1 C ",StringComparison.Ordinal) && payload.Contains(" T ")) LastCommand = payload;
+                if (payload.StartsWith("PA1 S ",StringComparison.Ordinal)) route.Other.LastSnapshot = payload;
+                route.Tail = clock.Arrival(route.Tail);
+                route.Other.incoming.Add((route.Tail,new LanEvent(LanEventKind.Message,route.RemoteId,payload)));
+                return true;
+            }
+
+            public void Inject(int id, string payload)
+            {
+                Assert.IsNotEmpty(payload, "Test requires a captured protocol message.");
+                events.Enqueue(new LanEvent(LanEventKind.Message,id,payload));
+            }
+
+            public void Disconnect(int connection)
+            {
+                if (!routes.TryGetValue(connection,out var route)) return;
+                routes.Remove(connection);
+                route.Other.routes.Remove(route.RemoteId);
+                incoming.RemoveAll(x => x.Item.Connection == connection);
+                events.Enqueue(new LanEvent(LanEventKind.Disconnected,connection));
+                // Deliver a graceful close after the last reliable frame, including PA1 X.
+                route.Other.incoming.Add((route.Tail,new LanEvent(LanEventKind.Disconnected,route.RemoteId)));
+            }
+
+            public void Dispose()
+            {
+                foreach (int connection in routes.Keys.ToArray()) Disconnect(connection);
+            }
+        }
+
+        sealed class Match : IDisposable
+        {
+            const string Code = "062305";
+            readonly Clock clock = new Clock();
+            public readonly Endpoint Server;
+            public readonly Endpoint[] Wires;
+            public readonly LanRoom[] Rooms;
+            public LanRoom Host => Rooms[0];
+            public LanRoom Peer => Rooms[1];
+
+            public Match(int size)
+            {
+                Rooms = new LanRoom[size];
+                Wires = new Endpoint[size];
+                Server = Wires[0] = new Endpoint(clock);
+                Rooms[0] = LanRoom.Host(Server,Code);
+                for (int i = 1; i < size; i++)
+                    Rooms[i] = LanRoom.Join(Wires[i] = Server.Dial(),Code);
+            }
+
+            public void Advance(int duration, bool pollHost = true)
+            {
+                for (int ms = 0; ms < duration; ms += 20)
+                {
+                    clock.Now += 20;
+                    for (int i = pollHost ? 0 : 1; i < Rooms.Length; i++) Rooms[i].Poll(clock.Now);
+                }
+            }
+
+            public void Start()
+            {
+                Advance(2000);
+                Assert.AreEqual(Rooms.Length,Rooms.Select(r => r.Self).Distinct().Count());
+                foreach (var room in Rooms)
+                {
+                    Assert.IsTrue(room.Connected);
+                    Assert.AreEqual(Rooms.Length,room.Count);
+                    Assert.AreEqual(LanPhase.Lobby,room.Phase);
+                    Assert.IsTrue(room.SetPlaced(true));
+                }
+                Advance(1000);
+                foreach (var room in Rooms) Assert.IsTrue(room.SetReady(true));
+                Advance(1000);
+                Assert.IsTrue(Host.Start());
+                Advance(1000);
+                Converged(LanPhase.Playing,0);
+            }
+
+            public void ObserveFirstHit(int member)
+            {
+                int latency = 0;
+                while (latency < 1000 && Rooms.Any(r => r.Score(member) != 100))
+                {
+                    Advance(20);
+                    latency += 20;
+                }
+                Assert.IsTrue(Rooms.All(r => r.Score(member) == 100));
+                TestContext.Progress.WriteLine($"Simulated {Rooms.Length} seats: first hit reached every peer in {latency} ms, " +
+                    $"{clock.Retries} retries in {clock.Sent} frames since joining.");
+                Advance(1000 - latency);
+            }
+
+            public void Converged(LanPhase expected, int total)
+            {
+                foreach (var r in Rooms)
+                {
+                    Assert.AreEqual(expected,r.Phase);
+                    Assert.AreEqual(Host.Objective,r.Objective);
+                    Assert.AreEqual(Rooms.Length,r.Count);
+                    Assert.AreEqual(total,Rooms.Sum(m => r.Score(m.Self)));
+                    foreach (var m in Rooms)
+                    {
+                        Assert.AreEqual(Host.Score(m.Self),r.Score(m.Self));
+                        Assert.AreEqual(Host.Ready(m.Self),r.Ready(m.Self));
+                    }
+                }
+                Assert.Greater(clock.Retries,0);
+            }
+
+            public void Dispose()
+            {
+                foreach (var room in Rooms) room.Dispose();
+            }
+        }
+
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void RetryJitterReplayRejoinAndFinish(int size)
+        {
+            using var match = new Match(size);
+            match.Start();
+            var host = match.Host;
+            var peer = match.Peer;
+            int member = peer.Self;
+            var original = match.Wires[1];
+            var staleSnapshot = original.LastSnapshot;
+            int target = host.Objective;
+            Assert.IsTrue(peer.Hit(target));
+            match.ObserveFirstHit(member);
+            int next = host.Objective;
+            Assert.AreNotEqual(target,next);
+            Assert.AreEqual(100,host.Score(member));
+            match.Converged(LanPhase.Playing,100);
+
+            // A duplicate accepted command cannot award twice. A stale snapshot must
+            // not regress the client's objective even for one frame.
+            match.Server.Inject(original.ServerId,original.LastCommand);
+            original.Inject(1,staleSnapshot);
+            match.Advance(20);
+            Assert.AreEqual(next,peer.Objective);
+            Assert.AreEqual(100,peer.Score(member));
+            match.Advance(980);
+            match.Converged(LanPhase.Playing,100);
+
+            original.Disconnect(1);
+            match.Advance(1000);
+            Assert.IsFalse(peer.Connected);
+            Assert.IsTrue(peer.CanReconnect);
+            Assert.IsFalse(host.Ready(member));
+            Assert.IsFalse(peer.Hit(next));
+            if (size == 2) Assert.IsFalse(host.Hit(next));
+
+            var replacement = match.Wires[1] = match.Server.Dial();
+            Assert.IsTrue(peer.Reconnect(replacement));
+            match.Advance(2000);
+            Assert.AreEqual(member,peer.Self);
+            Assert.IsTrue(peer.Connected);
+            Assert.IsFalse(peer.Ready(member));
+            Assert.IsFalse(peer.Hit(next));
+            Assert.IsTrue(peer.SetPlaced(true));
+            match.Advance(1000);
+            Assert.IsTrue(peer.SetReady(true));
+            match.Advance(1000);
+            match.Converged(LanPhase.Playing,100);
+            Assert.IsTrue(peer.Hit(next));
+            match.Advance(1000);
+            Assert.AreEqual(200,host.Score(member));
+            match.Converged(LanPhase.Playing,200);
+
+            // Two or more participants act on the same objective before updates arrive.
+            int shared = host.Objective;
+            foreach (var r in match.Rooms.Reverse()) Assert.IsTrue(r.Hit(shared));
+            match.Advance(1000);
+            match.Converged(LanPhase.Playing,300);
+            match.Advance(60000);
+            match.Converged(LanPhase.Finished,300);
+            host.Leave();
+            match.Advance(1000,false);
+            foreach (var r in match.Rooms.Skip(1))
+            {
+                Assert.AreEqual(LanPhase.Closed,r.Phase);
+                Assert.IsFalse(r.CanReconnect);
+            }
+        }
+
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void SilentHostLossFreezesPlayThenExpires(int size)
+        {
+            using var match = new Match(size);
+            match.Start();
+            // No disconnect event. Stop servicing the host while the wire stays open.
+            match.Advance(5500,false);
+            foreach (var peer in match.Rooms.Skip(1))
+            {
+                Assert.IsFalse(peer.Connected);
+                Assert.IsTrue(peer.CanReconnect);
+                Assert.IsFalse(peer.Hit(peer.Objective));
+            }
+            match.Advance(16000,false);
+            foreach (var peer in match.Rooms.Skip(1))
+            {
+                Assert.IsFalse(peer.CanReconnect);
+                Assert.AreEqual(LanPhase.Closed,peer.Phase);
+            }
+        }
+    }
+}

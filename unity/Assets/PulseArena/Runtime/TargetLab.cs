@@ -110,6 +110,7 @@ namespace PulseArena
 
         void Update()
         {
+            if (panel == MenuPanel.Lan) { UpdateLan(); return; }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (panel != MenuPanel.None) panel = MenuPanel.None;
@@ -250,17 +251,19 @@ namespace PulseArena
 
         void OnApplicationFocus(bool focused)
         {
+            if (panel == MenuPanel.Lan && !focused && room && !room.IsStarting) { SuspendLan(); return; }
             if (!focused && room && !room.IsStarting)
                 Interrupt("focus", "The game lost focus.");
         }
 
         void OnApplicationPause(bool paused)
         {
+            if (panel == MenuPanel.Lan && paused && room && !room.IsStarting) { SuspendLan(); return; }
             if (paused && room && !room.IsStarting)
                 Interrupt("background", "You left the game.");
         }
 
-        void OnDisable() => Leave();
+        void OnDisable() { CloseLan(); Leave(); }
         void OnDestroy() { sound?.Dispose(); art?.Dispose(); }
     }
 }

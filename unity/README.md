@@ -1,6 +1,6 @@
 # Native Android build baseline
 
-AR-P00-03 through AR-P03 · 19 December 2026
+AR-P00-03 through AR-P04 · 19 December 2026
 
 Open this directory as a Unity project. Follow [the Android setup guide](SETUP.md) to generate the scene and build a development APK. The project includes the runtime, tests, shader, player settings, package manifest and Editor setup. The first licensed Editor run must still resolve packages, generate the lock and validate the Android build.
 
@@ -22,6 +22,8 @@ Open this directory as a Unity project. Follow [the Android setup guide](SETUP.m
 5. A stale camera feed, lost tracking, anchor displacement above 15 cm, phone displacement above 45 cm from placement, a frame gap above 500 ms or severe thermal state interrupts play. Returning requires checking the area and placing again. These thresholds are prototype choices. They cannot detect hazards or measure absolute room drift.
 
 The same scene includes [Drone Defense, Guided defense and Core Guardian](DEFENSE.md). The two defense modes use their own persistent result directories. The debug three-round G1 collector remains specific to Target Lab.
+
+[LAN Sprint](LAN.md) runs in this scene under **Modes → LAN rooms**. It adds private TCP rooms, optional UDP discovery and a host-controlled score. Each participant uses a separate local anchor. The [host evidence](../docs/qa/evidence/AR-P04.md) covers loopback and simulated delays.
 
 ## Target Lab scoring and replay
 

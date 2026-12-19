@@ -59,6 +59,7 @@ namespace PulseArena.Editor
         {
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.gamingworld.pulsearena");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.forceInternetPermission = true; // Local TCP and UDP sockets
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26;
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;

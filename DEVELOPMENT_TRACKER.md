@@ -1,5 +1,5 @@
 # Pulse Arena AR — Development Tracker
-**Version 1.4 · 19 December 2026 · AR-P03 host verification complete · G1 and G2 open**
+**Version 1.5 · 19 December 2026 · AR-P04 host verification complete · G1, G2 and G3 open**
 
 ## Execution rules
 - Attach evidence before closing a task. Use [verification gates](docs/qa/GATES.md) and the [run template](docs/qa/RECORD.md).
@@ -9,8 +9,8 @@
 - Keep CI, deployment, store publishing and paid services disabled until explicitly approved.
 
 ## Summary
-- Tasks: 79 across 11 phases. 5 verified, 15 host verified, 7 implemented awaiting verification, 2 blocked, 48 not started and 2 deferred.
-- All eight [AR-P02](docs/qa/evidence/AR-P02.md) and seven [AR-P03](docs/qa/evidence/AR-P03.md) tasks have host evidence. The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
+- Tasks: 79 across 11 phases. 5 verified, 23 host verified, 7 implemented awaiting verification, 2 blocked, 40 not started and 2 deferred.
+- All eight [AR-P02](docs/qa/evidence/AR-P02.md), seven [AR-P03](docs/qa/evidence/AR-P03.md) and eight [AR-P04](docs/qa/evidence/AR-P04.md) tasks have host evidence. The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
 
 | Phase | Name | Tasks | Status |
 |---|---|---:|---|
@@ -18,7 +18,7 @@
 | AR-P01 | AR foundation prototype | 9 | IN PROGRESS |
 | AR-P02 | Core rules and solo target practice | 8 | HOST VERIFIED |
 | AR-P03 | Drone survival and boss encounters | 7 | HOST VERIFIED |
-| AR-P04 | LAN and private rooms | 8 | NOT STARTED |
+| AR-P04 | LAN and private rooms | 8 | HOST VERIFIED |
 | AR-P05 | Shared AR and local multiplayer modes | 7 | NOT STARTED |
 | AR-P06 | UI/UX and content production | 9 | NOT STARTED |
 | AR-P07 | Progression and offline persistence | 6 | NOT STARTED |
@@ -74,14 +74,14 @@
 ## AR-P04 — LAN and private rooms
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
 |---|---|---|---|---|
-| AR-P04-01 | Transport abstraction and session protocol | AR-P02-01 | Versioned messages, serialization and malformed packet tests | NOT STARTED |
-| AR-P04-02 | Host and peer join over local network | AR-P04-01 | 2–4 devices join without WAN | NOT STARTED |
-| AR-P04-03 | Discovery and manual address/code fallback | AR-P04-02 | Router and hotspot discovery/fallback tested | NOT STARTED |
-| AR-P04-04 | Lobby and readiness state | AR-P04-02 | Host-only start; version/member/ready checks | NOT STARTED |
-| AR-P04-05 | Canonical game state and snapshots | AR-P04-01, AR-P04-04 | All clients converge on score and match phase | NOT STARTED |
-| AR-P04-06 | Disconnect and reconnect | AR-P04-05 | Expired/replayed/duplicate sessions rejected; inactive player state | NOT STARTED |
-| AR-P04-07 | LAN security and privacy review | AR-P04-03, AR-P04-06 | No camera data in app messages; invalid membership rejected | NOT STARTED |
-| AR-P04-08 | LAN multi-device network test | AR-P04-07 | 2/3/4-device loss, jitter, disconnect and host shutdown evidence | NOT STARTED |
+| AR-P04-01 | Transport abstraction and session protocol | AR-P02-01 | [Host run](docs/qa/evidence/AR-P04.md) · Versioned messages, bounded queues, malformed frames and fragmentation passed. | HOST VERIFIED |
+| AR-P04-02 | Host and peer join over local network | AR-P04-01 | [Host run](docs/qa/evidence/AR-P04.md) · 2–4 seats joined over TCP loopback. Physical no-WAN trial pending. | HOST VERIFIED |
+| AR-P04-03 | Discovery and manual address/code fallback | AR-P04-02 | [Host run](docs/qa/evidence/AR-P04.md) · UDP query, expiry and manual TCP fallback passed on loopback. Router and hotspot trials pending. | HOST VERIFIED |
+| AR-P04-04 | Lobby and readiness state | AR-P04-02 | [Host run](docs/qa/evidence/AR-P04.md) · Placement and readiness checked separately. Only the host can start a valid room. | HOST VERIFIED |
+| AR-P04-05 | Canonical game state and snapshots | AR-P04-01, AR-P04-04 | [Host run](docs/qa/evidence/AR-P04.md) · Host clock, score, contested targets, convergence and rematch passed. | HOST VERIFIED |
+| AR-P04-06 | Disconnect and reconnect | AR-P04-05 | [Host run](docs/qa/evidence/AR-P04.md) · Inactive seats, 15-second recovery, duplicate and expired session rejection passed. | HOST VERIFIED |
+| AR-P04-07 | LAN security and privacy review | AR-P04-03, AR-P04-06 | [Host run](docs/qa/evidence/AR-P04.md) · Message review and membership checks passed. Trusted LAN only. Device traffic audit pending. | HOST VERIFIED |
+| AR-P04-08 | LAN multi-device network test | AR-P04-07 | [Host run](docs/qa/evidence/AR-P04.md) · 2/3/4-seat loss, jitter, disconnect and host shutdown simulated. Physical multi-device matrix pending. | HOST VERIFIED |
 
 ## AR-P05 — Shared AR and local multiplayer modes
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
@@ -155,7 +155,7 @@
 | G0 | [Scope, device catalogue, toolchain, repository and QA evidence](docs/qa/evidence/G0.md) | VERIFIED |
 | G1 | [Physical AR prototype validation](docs/qa/evidence/G1.md) requires Android hardware | BLOCKED |
 | G2 | [Three solo modes passed host checks](docs/qa/evidence/AR-P03.md). Physical acceptance and performance pending | IN PROGRESS |
-| G3 | Multi-device LAN and spatial calibration validated | NOT STARTED |
+| G3 | [LAN host checks](docs/qa/evidence/AR-P04.md) passed. Physical network tests and shared alignment pending | IN PROGRESS |
 | G4 | UI, original content, progression and local persistence | NOT STARTED |
 | G5 | Release candidate acceptance | NOT STARTED |
 
@@ -167,7 +167,10 @@
 | 19 December 2026 | AR-P01-01 through AR-P01-09 | Linux, Roslyn, Unity references, synthetic XR, ADB | Host checks passed. G1 blocked | [Trial 01](docs/qa/evidence/G1.md) |
 | 19 December 2026 | AR-P02-01 through AR-P02-08 | Linux, simulated AR, local files, IP sockets denied for C# | 55 C#, 11 Python and 15 browser regressions passed | [Host run](docs/qa/evidence/AR-P02.md) |
 | 19 December 2026 | AR-P03-01 through AR-P03-07 | Linux, simulated AR, local files, IP sockets denied for C# | 74 C#, 11 Python and 15 browser tests passed | [Solo evidence](docs/qa/evidence/AR-P03.md) |
+| 19 December 2026 | AR-P04-01 through AR-P04-08 | Linux, loopback TCP and UDP, simulated delay and XR | 115 C#, 11 Python and 15 JavaScript tests passed | [LAN evidence](docs/qa/evidence/AR-P04.md) |
 
 ## Outstanding validation
 
 The Unity import, Android build and physical tests remain pending. G1 requires the live AR trial. G2 requires all three solo modes in airplane mode, including native controls, graphics and audio, pause and recovery, local save integrity across force-close and a measured ten-minute run. Use the [G2 checklist](docs/qa/evidence/AR-P03.md) and keep the gates open until device evidence exists.
+
+G3 requires the [physical network matrix](docs/qa/evidence/AR-P04.md) and AR-P05 common-reference alignment. [LAN Sprint](unity/LAN.md) synchronizes objectives on independent tabletop anchors. Real router, hotspot, latency and drift checks remain pending.

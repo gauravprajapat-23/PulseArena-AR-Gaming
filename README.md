@@ -4,7 +4,9 @@ Choose **Modes** on the Unity opening screen. **Guided defense** teaches the fir
 
 **Target Lab** is a 60-second tabletop AR game for one player. Point a supported Android phone at a textured table, place the arena, then turn your phone to line up a floating crystal with the reticle. Tap **Pulse** to tag it. Each hit shifts the next target to a different position around the same real-world spot.
 
-The [native Android project](unity/README.md) uses Unity, AR Foundation and ARCore. It supports aiming with the phone and directly tapping the prism. The [WebXR experiment](prototype/target-lab/) is also available for a browser trial. Both use original geometry. Multiplayer belongs to a later phase.
+The [native Android project](unity/README.md) uses Unity, AR Foundation and ARCore. It supports aiming with the phone and directly tapping the prism. The [WebXR experiment](prototype/target-lab/) is also available for a browser trial. Both use original geometry.
+
+**Modes → LAN rooms** opens [LAN Sprint](unity/LAN.md) for 2–4 players on trusted private Wi-Fi. Each phone places a local AR target. The host runs the countdown and resolves hits. [Host tests](docs/qa/evidence/AR-P04.md) passed. Shared physical alignment and handset trials remain pending.
 
 ## Build and test native Target Lab
 
@@ -65,7 +67,7 @@ py -3 -m unittest discover -s tests -v
 node --test tests/rules.test.mjs tests/session.test.mjs
 ~~~
 
-With the .NET 8 SDK, run the native rules and simulated AR lifecycle checks from the same directory. The first run restores the two test packages.
+With the .NET 8 SDK, run the native rules, simulated AR lifecycle and LAN checks with IPv4 loopback available from the same directory. The first run restores the two test packages.
 
 ~~~powershell
 dotnet run --project tests/host -- --noresult --workers=0
