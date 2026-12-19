@@ -31,7 +31,11 @@ namespace PulseArena
         Vector3 initialAnchor;
         TrackableId surface;
         double firstHitTime, lastHitTime;
-        Vector3 firstHit;
+        Vector3 firstHit, markerSample;
+        double markerSince;
+        public TrackableId CandidateSurface => surface;
+        public bool MarkerSteady => CanPlace && lastHitTime-markerSince >= .35;
+        public void RestartSample() => HasCandidate = false;
 
         public Camera Camera { get; private set; }
         public string Hint { get; private set; } = "Check your play space before starting.";
@@ -322,6 +326,12 @@ namespace PulseArena
                     Vector3 facing = Vector3.ProjectOnPlane(Camera.transform.forward, Vector3.up);
                     if (!(facing.sqrMagnitude > .01f) || !(point.sqrMagnitude < float.PositiveInfinity)) continue;
                     double now = Now;
+                    if (!HasCandidate || surface != hit.trackableId || now-lastHitTime > .2 ||
+                        Vector3.Distance(markerSample, point) > .008f)
+                    {
+                        markerSample = point;
+                        markerSince = now;
+                    }
                     if (!HasCandidate || surface != hit.trackableId || now - lastHitTime > .2 ||
                         Vector3.Distance(firstHit, point) > .04f)
                     {

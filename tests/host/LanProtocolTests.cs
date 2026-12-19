@@ -41,14 +41,14 @@ namespace PulseArena.Tests
             host.Poll(ms);
             if (wire.Dropped.Contains(id)) return;
             string[] hello = wire.Sent[index].Split(' ');
-            Assert.AreEqual("PA1 H",hello[0]+" "+hello[1]);
+            Assert.AreEqual("PA2 H",hello[0]+" "+hello[1]);
             Assert.AreEqual(4,hello.Length);
             session = hello[2];
             challenge = hello[3];
         }
 
         string Join(string secret=Code,int seat=0) =>
-            $"PA1 J {seat} {LanProtocol.Proof(secret,session,challenge,seat)}";
+            $"PA2 J {seat} {LanProtocol.Proof(secret,session,challenge,seat)}";
 
         void Receive(int id,string payload,long ms=0)
         {
@@ -57,17 +57,17 @@ namespace PulseArena.Tests
         }
 
         [TestCase("PA0 J 0 incompatible")]
-        [TestCase("PA1 J 00 empty")]
-        [TestCase("PA1  J 0 extra")]
-        [TestCase("PA1 J 0 newline\n")]
-        [TestCase("PA1 J 1 host")]
-        [TestCase("PA1 C invalid 1 1 R 1")]
+        [TestCase("PA2 J 00 empty")]
+        [TestCase("PA2  J 0 extra")]
+        [TestCase("PA2 J 0 newline\n")]
+        [TestCase("PA2 J 1 host")]
+        [TestCase("PA2 C invalid 1 1 R 1 1")]
         public void InvalidHandshakeCannotCreateAMember(string message)
         {
             Receive(1,message);
             Assert.IsTrue(wire.Dropped.Contains(1));
             Assert.AreEqual(1,host.Count);
-            Assert.AreEqual("PA1 E protocol",wire.Sent[wire.Sent.Count-1]);
+            Assert.AreEqual("PA2 E protocol",wire.Sent[wire.Sent.Count-1]);
         }
 
         [Test]
@@ -75,10 +75,10 @@ namespace PulseArena.Tests
         {
             string first = Join();
             Receive(1,first);
-            string ticket = wire.Sent.Find(s => s.StartsWith("PA1 W 2 ")).Split(' ')[3];
+            string ticket = wire.Sent.Find(s => s.StartsWith("PA2 W 2 ")).Split(' ')[3];
             Assert.IsTrue(LanProtocol.Hex(ticket));
-            string snapshot = wire.Sent.Find(s => s.StartsWith("PA1 S "));
-            Assert.AreEqual(16,snapshot.Split(' ').Length);
+            string snapshot = wire.Sent.Find(s => s.StartsWith("PA2 S "));
+            Assert.AreEqual(24,snapshot.Split(' ').Length);
             Assert.IsFalse(snapshot.Contains(ticket));
             Connect(2);
             Receive(2,first);
@@ -94,7 +94,7 @@ namespace PulseArena.Tests
         public void DisconnectedSeatRequiresItsOwnTicketAndNewChallenge()
         {
             Receive(1,Join());
-            string ticket = wire.Sent.Find(s => s.StartsWith("PA1 W 2 ")).Split(' ')[3];
+            string ticket = wire.Sent.Find(s => s.StartsWith("PA2 W 2 ")).Split(' ')[3];
             wire.Incoming.Enqueue(new LanEvent(LanEventKind.Disconnected,1));
             host.Poll(0);
             Connect(2);
@@ -112,15 +112,15 @@ namespace PulseArena.Tests
             Receive(1,Join());
             host.SetPlaced(true);
             host.SetReady(true);
-            Receive(54,$"PA1 C {challenge} 1 1 R 1");
+            Receive(54,$"PA2 C {challenge} 1 1 R 1 1");
             Assert.IsFalse(host.CanStart);
-            Receive(1,$"PA1 C {challenge} 1 1 R 1");
+            Receive(1,$"PA2 C {challenge} 1 1 R 1 1");
             Assert.IsFalse(host.Ready(2));
-            Receive(1,$"PA1 C {challenge} 2 1 A 1");
+            Receive(1,$"PA2 C {challenge} 2 1 A 1 1");
             Assert.IsFalse(host.CanStart);
-            Receive(1,$"PA1 C {challenge} 3 1 R 1");
+            Receive(1,$"PA2 C {challenge} 3 1 R 1 1");
             Assert.IsTrue(host.CanStart);
-            Receive(1,$"PA1 C {challenge} 4 1 START 0");
+            Receive(1,$"PA2 C {challenge} 4 1 START 0 1");
             Assert.AreEqual(LanPhase.Lobby,host.Phase);
             Assert.IsFalse(host.Online(2));
         }
@@ -131,25 +131,51 @@ namespace PulseArena.Tests
             Receive(1,Join());
             host.SetPlaced(true);
             host.SetReady(true);
-            Receive(1,$"PA1 C {challenge} 1 1 A 1");
-            Receive(1,$"PA1 C {challenge} 2 1 R 1");
+            Receive(1,$"PA2 C {challenge} 1 1 A 1 1");
+            Receive(1,$"PA2 C {challenge} 2 1 R 1 1");
             Assert.IsTrue(host.Start());
-            Receive(1,$"PA1 C {challenge} 3 1 T 1");
-            Receive(1,$"PA1 C {challenge} 4 1 T 2",399);
-            Receive(1,$"PA1 C {challenge} 4 1 T 2",400);
-            Receive(1,$"PA1 C {challenge} 5 0 T 2",401);
+            Receive(1,$"PA2 C {challenge} 3 1 T 1 1");
+            Receive(1,$"PA2 C {challenge} 4 1 T 2 1",399);
+            Receive(1,$"PA2 C {challenge} 4 1 T 2 1",400);
+            Receive(1,$"PA2 C {challenge} 5 0 T 2 1",401);
             Assert.AreEqual(100,host.Score(2));
-            Receive(1,$"PA1 C {challenge} 6 1 T 2",402);
+            Receive(1,$"PA2 C {challenge} 6 1 T 2 1",402);
             Assert.AreEqual(200,host.Score(2));
+        }
+
+        [Test]
+        public void StaleRevisionCannotPlaceReadyScoreOrInvalidateNewAlignment()
+        {
+            host.Dispose();
+            wire = new Wire();
+            host = LanRoom.Host(wire,Code,LanMode.Duel);
+            Connect(1);
+            Receive(1,Join());
+            Assert.IsTrue(host.ResetAlignment());
+            Receive(1,$"PA2 C {challenge} 1 1 Q 90 1");
+            Assert.IsFalse(host.Placed(2));
+            Receive(1,$"PA2 C {challenge} 2 1 Q 90 2");
+            Receive(1,$"PA2 C {challenge} 3 1 R 1 1");
+            Assert.IsFalse(host.Ready(2));
+            Receive(1,$"PA2 C {challenge} 4 1 R 1 2");
+            Assert.IsTrue(host.Align(2,75));
+            Assert.IsTrue(host.SetReady(true));
+            Assert.IsTrue(host.Start());
+            Receive(1,$"PA2 C {challenge} 5 1 T 1 1");
+            Receive(1,$"PA2 C {challenge} 6 1 M 0 1");
+            Assert.AreEqual(0,host.TotalHits);
+            Assert.AreEqual(2,host.AlignmentRevision);
+            Receive(1,$"PA2 C {challenge} 7 1 T 1 2");
+            Assert.AreEqual(1,host.TotalHits);
         }
 
         [Test]
         public void OversizedCommandBurstDisconnectsOnlyThatPeer()
         {
             Receive(1,Join());
-            for (int i=1;i<=23;i++) Receive(1,$"PA1 C {challenge} {i} 1 P 0");
+            for (int i=1;i<=23;i++) Receive(1,$"PA2 C {challenge} {i} 1 P 0 1");
             Assert.IsTrue(host.Online(2));
-            Receive(1,$"PA1 C {challenge} 24 1 P 0");
+            Receive(1,$"PA2 C {challenge} 24 1 P 0 1");
             Assert.IsFalse(host.Online(2));
             Assert.IsTrue(host.Connected);
         }
@@ -176,8 +202,8 @@ namespace PulseArena.Tests
         [TestCase("1 200 1 3 0 3 0 0 0 0 0 extra")]
         public void InvalidSnapshotIsRejected(string body)
         {
-            var fields = LanProtocol.Fields($"PA1 S {session} 1 1 {body}");
-            Assert.IsFalse(LanProtocol.Decode(fields,new int[13]));
+            var fields = LanProtocol.Fields($"PA2 S {session} 1 1 {body} 0 1 100 0 0 0 0 0");
+            Assert.IsFalse(LanProtocol.Decode(fields,new int[LanProtocol.SnapshotValues]));
         }
     }
 }

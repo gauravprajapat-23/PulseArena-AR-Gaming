@@ -1,0 +1,49 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" role="img" aria-labelledby="title desc">
+  <title id="title">Pulse Arena AR shared tabletop reference</title>
+  <desc id="desc">At actual size, F is 120 millimetres above O and R is 120 millimetres to its right. Aim at the centre dot in each shape.</desc>
+  <defs>
+    <g id="point" fill="white">
+      <circle r="8"/>
+      <circle r="4.5" stroke="black" stroke-width=".7"/>
+      <circle r="1.7" fill="black"/>
+    </g>
+  </defs>
+  <rect width="210" height="297" fill="white"/>
+  <g font-family="Arial, sans-serif" fill="#101c2c">
+    <text x="18" y="22" font-size="4.2" font-weight="bold" letter-spacing="1.3">PULSE ARENA AR</text>
+    <text x="18" y="36" font-size="10" font-weight="bold">Shared tabletop</text>
+    <text x="18" y="46" font-size="4.3">Keep this sheet flat and still. Everyone uses the same three dots.</text>
+    <path d="M18 54H192 M18 240H192" stroke="#101c2c" stroke-width=".55"/>
+    <path d="M45 89V209H165" fill="none" stroke="#16676e" stroke-width="1" stroke-dasharray="2 2"/>
+    <path d="M41 119L45 113L49 119 M134 205L140 209L134 213" fill="none" stroke="#16676e" stroke-width="1.4"/>
+    <path d="M45 66L64 101H26Z"/>
+    <rect x="150" y="194" width="30" height="30"/>
+    <circle cx="45" cy="209" r="16"/>
+    <use xlink:href="#point" x="45" y="209"/>
+    <use xlink:href="#point" x="45" y="89"/>
+    <use xlink:href="#point" x="165" y="209"/>
+    <g font-weight="bold" font-size="10">
+      <text x="68" y="201">1  O</text>
+      <text x="70" y="88">2  F</text>
+      <text x="150" y="185">3  R</text>
+    </g>
+    <g font-size="4.5">
+      <text x="68" y="216">Origin</text>
+      <text x="70" y="96">Forward</text>
+      <text x="150" y="191">Right</text>
+    </g>
+    <g fill="#16676e" font-size="4" text-anchor="middle">
+      <text transform="translate(39 149) rotate(-90)">120 mm</text>
+      <text x="105" y="217">120 mm</text>
+    </g>
+    <g transform="translate(121 134)" fill="none" stroke="#16676e" stroke-width="1.5">
+      <path d="M-43 0H-15L-8-17L0 17L9-7L14 0H36"/>
+      <path d="M-25-13V-23H-15M25 12V23H15M-25 15V23H-7" stroke="#101c2c" stroke-width="3"/>
+      <circle cx="27" cy="-20" r="4"/>
+      <path d="M41-27L54-14M44-31L55-20M52-30L58-24"/>
+    </g>
+    <text x="18" y="252" font-size="5" font-weight="bold">Print on A4 at 100% scale</text>
+    <text x="18" y="261" font-size="4.2">Check both dot spacings with a ruler. Each should measure 120 mm.</text>
+    <text x="18" y="270" font-size="4.2">Aim at O, F, R and O again. If the sheet moves, realign all phones.</text>
+  </g>
+</svg>

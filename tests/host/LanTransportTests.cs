@@ -77,6 +77,19 @@ namespace PulseArena.Tests
         }
 
         [Test]
+        public void IdleLinksSendCommandsAndEchoesWithoutWaitingForAnotherSenderPoll()
+        {
+            using var host = TcpLanTransport.Listen(Local,0);
+            using var client = TcpLanTransport.Connect(Local,host.Port);
+            int id = Expect(host,LanEventKind.Connected,client).Connection;
+            Expect(client,LanEventKind.Connected,host);
+            Assert.IsTrue(client.Send(1,"hit"));
+            Assert.AreEqual("hit",Expect(host,LanEventKind.Message).Payload);
+            Assert.IsTrue(host.Send(id,"score"));
+            Assert.AreEqual("score",Expect(client,LanEventKind.Message).Payload);
+        }
+
+        [Test]
         public void RejectsInvalidOutputAndBoundsBacklog()
         {
             using var host = TcpLanTransport.Listen(Local, 0);

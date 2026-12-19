@@ -1,5 +1,5 @@
 # Pulse Arena AR — Development Tracker
-**Version 1.5 · 19 December 2026 · AR-P04 host verification complete · G1, G2 and G3 open**
+**Version 1.6 · 19 December 2026 · AR-P05 host verification complete · G1, G2 and G3 open**
 
 ## Execution rules
 - Attach evidence before closing a task. Use [verification gates](docs/qa/GATES.md) and the [run template](docs/qa/RECORD.md).
@@ -9,8 +9,8 @@
 - Keep CI, deployment, store publishing and paid services disabled until explicitly approved.
 
 ## Summary
-- Tasks: 79 across 11 phases. 5 verified, 23 host verified, 7 implemented awaiting verification, 2 blocked, 40 not started and 2 deferred.
-- All eight [AR-P02](docs/qa/evidence/AR-P02.md), seven [AR-P03](docs/qa/evidence/AR-P03.md) and eight [AR-P04](docs/qa/evidence/AR-P04.md) tasks have host evidence. The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
+- Tasks: 79 across 11 phases. 5 verified, 30 host verified, 7 implemented awaiting verification, 2 blocked, 33 not started and 2 deferred.
+- All eight [AR-P02](docs/qa/evidence/AR-P02.md), seven [AR-P03](docs/qa/evidence/AR-P03.md), eight [AR-P04](docs/qa/evidence/AR-P04.md) and seven [AR-P05](docs/qa/evidence/AR-P05.md) tasks have host evidence. The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
 
 | Phase | Name | Tasks | Status |
 |---|---|---:|---|
@@ -19,7 +19,7 @@
 | AR-P02 | Core rules and solo target practice | 8 | HOST VERIFIED |
 | AR-P03 | Drone survival and boss encounters | 7 | HOST VERIFIED |
 | AR-P04 | LAN and private rooms | 8 | HOST VERIFIED |
-| AR-P05 | Shared AR and local multiplayer modes | 7 | NOT STARTED |
+| AR-P05 | Shared AR and local multiplayer modes | 7 | HOST VERIFIED |
 | AR-P06 | UI/UX and content production | 9 | NOT STARTED |
 | AR-P07 | Progression and offline persistence | 6 | NOT STARTED |
 | AR-P08 | Commercial monetization and optional online planning | 7 | NOT STARTED |
@@ -86,13 +86,13 @@
 ## AR-P05 — Shared AR and local multiplayer modes
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
 |---|---|---|---|---|
-| AR-P05-01 | Common reference alignment feasibility | AR-P01-09, AR-P04-02 | Measured error and drift using consented geometric marker | NOT STARTED |
-| AR-P05-02 | Shared spatial transforms and quality | AR-P05-01 | Anchor revision and confidence synchronized; invalid alignment blocks start | NOT STARTED |
-| AR-P05-03 | Shared virtual objective placement | AR-P05-02, AR-P04-05 | Peers agree on virtual positions within documented tolerance | NOT STARTED |
-| AR-P05-04 | Pulse Duel and Arena Circuit | AR-P05-03 | Rules and equal mechanical access; no real person targets | NOT STARTED |
-| AR-P05-05 | Team Reactor co-op | AR-P05-03, AR-P03-02 | Shared reactor state and contribution score consistent | NOT STARTED |
-| AR-P05-06 | Recovery on tracking loss during match | AR-P05-02, AR-P04-06 | Inactive/restore flow avoids scoring while uncalibrated | NOT STARTED |
-| AR-P05-07 | G3 local multiplayer acceptance | AR-P05-04, AR-P05-05, AR-P05-06, AR-P04-08 | Physical multi-device matrix meets calibration and network targets | NOT STARTED |
+| AR-P05-01 | Common reference alignment feasibility | AR-P01-09, AR-P04-02 | [Evidence](docs/qa/evidence/AR-P05.md) · Printed reference and synthetic drift study complete. Physical measurements pending. | HOST VERIFIED |
+| AR-P05-02 | Shared spatial transforms and quality | AR-P05-01 | [Evidence](docs/qa/evidence/AR-P05.md) · Rigid transforms, fit threshold, revision and start checks passed. | HOST VERIFIED |
+| AR-P05-03 | Shared virtual objective placement | AR-P05-02, AR-P04-05 | [Evidence](docs/qa/evidence/AR-P05.md) · Eight common slots agreed across four simulated coordinate systems. | HOST VERIFIED |
+| AR-P05-04 | Pulse Duel and Arena Circuit | AR-P05-03 | [Evidence](docs/qa/evidence/AR-P05.md) · Two-player Duel and three-stage Circuit passed with shared scoring rules. | HOST VERIFIED |
+| AR-P05-05 | Team Reactor co-op | AR-P05-03, AR-P03-02 | [Evidence](docs/qa/evidence/AR-P05.md) · Five-wave Reactor win, loss, damage and individual contributions converged. | HOST VERIFIED |
+| AR-P05-06 | Recovery on tracking loss during match | AR-P05-02, AR-P04-06 | [Evidence](docs/qa/evidence/AR-P05.md) · Loss, drift, reset, stale input and realignment checks passed. | HOST VERIFIED |
+| AR-P05-07 | G3 local multiplayer acceptance | AR-P05-04, AR-P05-05, AR-P05-06, AR-P04-08 | [Evidence](docs/qa/evidence/AR-P05.md) · Host matrix completed. Two retry scenarios reached 220 ms p95. Physical matrix and G3 approval pending. | HOST VERIFIED |
 
 ## AR-P06 — UI/UX and content production
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
@@ -155,7 +155,7 @@
 | G0 | [Scope, device catalogue, toolchain, repository and QA evidence](docs/qa/evidence/G0.md) | VERIFIED |
 | G1 | [Physical AR prototype validation](docs/qa/evidence/G1.md) requires Android hardware | BLOCKED |
 | G2 | [Three solo modes passed host checks](docs/qa/evidence/AR-P03.md). Physical acceptance and performance pending | IN PROGRESS |
-| G3 | [LAN host checks](docs/qa/evidence/AR-P04.md) passed. Physical network tests and shared alignment pending | IN PROGRESS |
+| G3 | [LAN](docs/qa/evidence/AR-P04.md) and [shared-mode host runs](docs/qa/evidence/AR-P05.md) recorded. Physical calibration, drift and network checks pending | IN PROGRESS |
 | G4 | UI, original content, progression and local persistence | NOT STARTED |
 | G5 | Release candidate acceptance | NOT STARTED |
 
@@ -168,9 +168,10 @@
 | 19 December 2026 | AR-P02-01 through AR-P02-08 | Linux, simulated AR, local files, IP sockets denied for C# | 55 C#, 11 Python and 15 browser regressions passed | [Host run](docs/qa/evidence/AR-P02.md) |
 | 19 December 2026 | AR-P03-01 through AR-P03-07 | Linux, simulated AR, local files, IP sockets denied for C# | 74 C#, 11 Python and 15 browser tests passed | [Solo evidence](docs/qa/evidence/AR-P03.md) |
 | 19 December 2026 | AR-P04-01 through AR-P04-08 | Linux, loopback TCP and UDP, simulated delay and XR | 115 C#, 11 Python and 15 JavaScript tests passed | [LAN evidence](docs/qa/evidence/AR-P04.md) |
+| 19 December 2026 | AR-P05-01 through AR-P05-07 | Linux, synthetic marker observations, TCP loopback and simulated networks | 145 C#, 11 Python and 15 JavaScript tests passed. G3 remains open | [Shared AR evidence](docs/qa/evidence/AR-P05.md) |
 
 ## Outstanding validation
 
 The Unity import, Android build and physical tests remain pending. G1 requires the live AR trial. G2 requires all three solo modes in airplane mode, including native controls, graphics and audio, pause and recovery, local save integrity across force-close and a measured ten-minute run. Use the [G2 checklist](docs/qa/evidence/AR-P03.md) and keep the gates open until device evidence exists.
 
-G3 requires the [physical network matrix](docs/qa/evidence/AR-P04.md) and AR-P05 common-reference alignment. [LAN Sprint](unity/LAN.md) synchronizes objectives on independent tabletop anchors. Real router, hotspot, latency and drift checks remain pending.
+G3 requires the [physical network and alignment matrix](docs/qa/evidence/AR-P05.md). Retest three-player Circuit and Reactor under packet loss. [Shared play](unity/SHARED_AR.md) uses a common printed reference. [LAN Sprint](unity/LAN.md) retains independent placements.

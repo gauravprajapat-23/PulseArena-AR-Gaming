@@ -173,6 +173,8 @@ namespace PulseArena
         public void Present(Transform anchor, LabPoint p, float time, bool reducedMotion) =>
             Center = new Vector3(anchor.position.x + (float)p.X, anchor.position.y + (float)p.Y,
                 anchor.position.z + (float)p.Z);
+        public void PresentShared(LanMode mode, Vector3 worldCenter, Vector3 origin, float elapsed,
+            bool reducedMotion, int stage, int integrity, Vector3 markerForward) => Center = worldCenter;
         public void Focus(bool locked) {}
         public void Dispose() {}
     }

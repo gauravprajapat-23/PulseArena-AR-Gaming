@@ -89,6 +89,7 @@ namespace UnityEngine
             y = 1
         };
 
+        public static Vector3 operator +(Vector3 a,Vector3 b) => new Vector3(a.x+b.x,a.y+b.y,a.z+b.z);
         public static Vector3 operator -(Vector3 a, Vector3 b) => new Vector3
         {
             x = a.x - b.x,
@@ -128,6 +129,7 @@ namespace UnityEngine
 
     public class Transform : Object
     {
+        public Vector3 TransformPoint(Vector3 p) => position+p;
         public Vector3 InverseTransformPoint(Vector3 p) => p - position;
         public Vector3 position, up = Vector3.up, forward = new Vector3
         {

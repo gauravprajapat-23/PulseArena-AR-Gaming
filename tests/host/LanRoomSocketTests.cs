@@ -22,9 +22,9 @@ namespace PulseArena.Tests
             public LanRoom Host => Members[0];
             public long Now;
 
-            public Party()
+            public Party(LanMode mode = LanMode.Sprint)
             {
-                Members.Add(LanRoom.Host(listener,Code));
+                Members.Add(LanRoom.Host(listener,Code,mode));
                 Wires.Add(listener);
                 Host.Poll(Now);
             }
@@ -54,6 +54,39 @@ namespace PulseArena.Tests
                     Members.Select(m => $"{m.Self} {m.Phase} {m.Status} objective {m.Objective}")));
             }
 
+            public void Advance(int milliseconds)
+            {
+                while (milliseconds > 0)
+                {
+                    int step = Math.Min(500,milliseconds);
+                    milliseconds -= step;
+                    Now += step;
+                    Until(() => Members.All(m => m.Phase == Host.Phase && m.RemainingMs == Host.RemainingMs));
+                }
+            }
+
+            public void SharedStart(int count)
+            {
+                while (Members.Count < count) Join();
+                Until(() => Members.All(m => m.Count == count));
+                foreach (var m in Members)
+                {
+                    Assert.AreEqual(Host.Mode,m.Mode);
+                    Assert.IsFalse(m.SetPlaced(true));
+                    Assert.IsFalse(m.Align(1,74));
+                    Assert.IsFalse(m.Align(1,101));
+                    Assert.IsFalse(m.Align(2,90));
+                    Assert.IsFalse(m.SetReady(true));
+                    Assert.IsTrue(m.Align(1,74+m.Self));
+                }
+                Until(() => Members.All(m => Members.All(seat => m.Quality(seat.Self) == 74+seat.Self)));
+                Assert.IsFalse(Host.Start());
+                foreach (var m in Members) Assert.IsTrue(m.SetReady(true));
+                Until(() => Host.CanStart);
+                Assert.IsTrue(Host.Start());
+                Until(() => Members.All(m => m.CanPlay));
+            }
+
             public void AdvanceToFinish()
             {
                 // Allow a snapshot and the return heartbeats to travel on real sockets
@@ -72,6 +105,138 @@ namespace PulseArena.Tests
                 foreach (var room in Members) room.Dispose();
                 foreach (var wire in Wires) wire.Dispose();
             }
+        }
+
+        [Test]
+        public void DuelOnlyAdmitsTwoSeats()
+        {
+            using var p = new Party(LanMode.Duel);
+            p.Join();
+            Assert.AreEqual(LanPhase.Closed,p.Join().Phase);
+            Assert.AreEqual(2,p.Host.Count);
+        }
+
+        [Test]
+        public void DuelDrawAndRematchRequireFreshAlignment()
+        {
+            using var p = new Party(LanMode.Duel);
+            p.SharedStart(2);
+            Assert.AreEqual(90000,p.Host.RemainingMs);
+            Assert.IsTrue(p.Host.Hit(1));
+            p.Until(() => p.Members[1].Objective == 2);
+            Assert.IsFalse(p.Host.Hit(2));
+            Assert.IsTrue(p.Members[1].Hit(2));
+            p.Until(() => p.Host.Score(2) == 100);
+            p.AdvanceToFinish();
+            Assert.IsTrue(p.Members.All(m => m.Score(1) == 100 && m.Score(2) == 100));
+            Assert.IsTrue(p.Host.Rematch());
+            p.Until(() => p.Members.All(m => m.Round == 2));
+            Assert.IsTrue(p.Members.All(m => m.AlignmentRevision == 2 && m.TotalHits == 0 &&
+                m.Quality(1) == 0 && m.Quality(2) == 0 && !m.CanStart && m.RemainingMs == 90000));
+        }
+
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void CircuitChangesSequenceAtBothBoundaries(int count)
+        {
+            using var p = new Party(LanMode.Circuit);
+            p.SharedStart(count);
+            for (int stage=1;stage<=3;stage++)
+            {
+                Assert.IsTrue(p.Members.All(m => m.Stage == stage));
+                int target = p.Host.Objective;
+                Assert.IsTrue(p.Members[count-1].Hit(target));
+                p.Until(() => p.Members.All(m => m.Score(count) == stage*100));
+                p.Advance(30000);
+                Assert.AreEqual(target + (stage == 3 ? 1 : 2),p.Host.Objective);
+                Assert.IsFalse(p.Host.Hit(target+1));
+            }
+            Assert.IsTrue(p.Members.All(m => m.Phase == LanPhase.Finished && m.Score(count) == 300));
+        }
+
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void ReactorSharesDamageWavesAndContributions(int count)
+        {
+            using var p = new Party(LanMode.Reactor);
+            p.SharedStart(count);
+            p.Advance(3000);
+            Assert.IsTrue(p.Members.All(m => m.Integrity == 90 && m.Objective == 2 && m.TotalHits == 0));
+            for (int i=0;i<20;i++)
+            {
+                var active = p.Members[i%count];
+                Assert.AreEqual(1+i/4,active.Stage);
+                Assert.IsTrue(active.Hit(2+i));
+                p.Until(() => p.Members.All(m => m.TotalHits == i+1));
+                if (i < 19) p.Advance(500);
+            }
+            foreach (var m in p.Members)
+            {
+                Assert.AreEqual(LanPhase.Finished,m.Phase);
+                Assert.IsTrue(m.Won);
+                Assert.AreEqual(90,m.Integrity);
+                Assert.AreEqual(5,m.Stage);
+                for (int i=1;i<=count;i++) Assert.AreEqual(((20+count-i)/count)*100,m.Score(i));
+            }
+        }
+
+        [Test]
+        public void ReactorFreezesDuringRejoinAndLosesOnTenthImpact()
+        {
+            using var p = new Party(LanMode.Reactor);
+            p.SharedStart(2);
+            var peer = p.Members[1];
+            p.Advance(2500);
+            p.Wires[1].Disconnect(1);
+            p.Until(() => peer.CanReconnect && p.Host.Frozen);
+            int time = p.Host.RemainingMs;
+            p.Now += 3500;
+            p.Host.Poll(p.Now);
+            Assert.AreEqual(time,p.Host.RemainingMs);
+            Assert.AreEqual(100,p.Host.Integrity);
+            Assert.IsTrue(peer.Reconnect(p.Wires[1]=p.Dial()));
+            p.Until(() => peer.Connected);
+            Assert.IsFalse(peer.Hit(1));
+            Assert.IsFalse(peer.SetReady(true));
+            Assert.IsTrue(peer.Align(1,81));
+            p.Until(() => peer.Placed(2));
+            Assert.IsTrue(peer.SetReady(true));
+            p.Until(() => peer.CanPlay);
+            p.Advance(27500);
+            Assert.IsTrue(p.Members.All(m => m.Integrity == 0 && !m.Won && m.Phase == LanPhase.Finished));
+        }
+
+        [Test]
+        public void MarkerMovedFreezesAllUntilLastReady()
+        {
+            using var p = new Party(LanMode.Circuit);
+            p.SharedStart(3);
+            Assert.IsTrue(p.Members[1].ResetAlignment());
+            p.Until(() => p.Members.All(m => m.Frozen && m.AlignmentRevision == 2));
+            foreach (var m in p.Members)
+            {
+                Assert.IsFalse(m.Placed(m.Self));
+                Assert.IsFalse(m.Align(1,99));
+                Assert.IsTrue(m.Align(2,90));
+            }
+            p.Until(() => p.Members.All(m => m.Placed(m.Self)));
+            Assert.IsTrue(p.Host.SetReady(true));
+            Assert.IsTrue(p.Members[1].SetReady(true));
+            p.Until(() => p.Host.Ready(2));
+            Assert.IsFalse(p.Host.Hit(1));
+            p.Advance(2500);
+            Assert.AreEqual(90000,p.Host.RemainingMs);
+            Assert.IsTrue(p.Members[2].SetReady(true));
+            p.Until(() => p.Members.All(m => m.CanPlay));
+            p.Advance(500);
+            Assert.AreEqual(89500,p.Host.RemainingMs);
+            Assert.IsTrue(p.Members[1].SetPlaced(false));
+            p.Until(() => !p.Host.Placed(2));
+            Assert.IsTrue(p.Host.Hit(1));
+            p.Until(() => p.Members[1].Score(1) == 100);
+            Assert.IsFalse(p.Members[1].Hit(2));
         }
 
         [TestCase(2)]

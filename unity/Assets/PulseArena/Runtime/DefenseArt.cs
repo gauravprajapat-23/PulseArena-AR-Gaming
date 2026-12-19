@@ -71,6 +71,7 @@ namespace PulseArena
 
         public void PresentDefense(Transform anchor, DefenseRound game, bool still)
         {
+            HideShared();
             if (formation == null) MakePool();
             root.SetPositionAndRotation(anchor.position,anchor.rotation);
             if (!root.gameObject.activeSelf) root.gameObject.SetActive(true);

@@ -8,10 +8,11 @@ namespace PulseArena
     // Single-threaded authority. Call Poll with the local monotonic clock, never a peer's clock.
     public sealed class LanRoom : IDisposable
     {
+        public const int MinimumQuality = 75;
         public const int Duration = 60000, Grace = 15000, Silence = 4000;
         sealed class Seat
         {
-            public int State, Score, Link;
+            public int State, Score, Link, Quality;
             public string Ticket;
             public long Expires, NextShot;
         }
@@ -26,12 +27,24 @@ namespace PulseArena
         readonly Seat[] seats = { null, new Seat(), new Seat(), new Seat(), new Seat() };
         readonly Dictionary<int,Link> links = new Dictionary<int,Link>();
         readonly List<int> dead = new List<int>();
-        readonly int[] decoded = new int[13];
+        readonly int[] decoded = new int[SnapshotValues];
         ILanTransport wire;
         string code, session, nonce, ticket;
-        long now = -1, deadline, lastSent, lastSeen, retryUntil, throttleUntil;
+        long now = -1, lastSent, lastSeen, retryUntil, throttleUntil;
         int sequence, revision, failures;
         bool dirty, pending, welcomed;
+        bool recalibrating, localTrackingLost;
+        int untilImpact = 3000;
+        public LanMode Mode { get; private set; }
+        public bool Shared => Mode != LanMode.Sprint;
+        public int RoundDurationMs => DurationFor(Mode);
+        public int AlignmentRevision { get; private set; } = 1;
+        public int Quality(int id) => Placed(id) ? seats[id].Quality : 0;
+        public int Integrity { get; private set; } = 100;
+        public int TotalHits => (Score(1)+Score(2)+Score(3)+Score(4))/100;
+        public int Stage => StageFor(Mode,RemainingMs,TotalHits);
+        public bool Won => Mode == LanMode.Reactor && TotalHits == 20;
+        public bool Frozen => Shared && Phase == LanPhase.Playing && (recalibrating || CountAtLeast(4) < 2);
         public bool IsHost { get; }
         public bool Connected { get; private set; }
         public bool CanReconnect => !IsHost && !Connected && !pending && Phase != LanPhase.Closed &&
@@ -48,7 +61,7 @@ namespace PulseArena
         public int Count => CountAtLeast(1);
         public bool CanStart => IsHost && Connected && Phase == LanPhase.Lobby &&
             Count >= 2 && CountAtLeast(4) == Count;
-        public bool CanPlay => Connected && Phase == LanPhase.Playing && Ready(Self) && CountAtLeast(4) >= 2;
+        public bool CanPlay => Connected && !localTrackingLost && Phase == LanPhase.Playing && !Frozen && Ready(Self) && CountAtLeast(4) >= 2;
         public bool Occupied(int id) => id >= 1 && id <= 4 && seats[id].State != 0;
         public bool Online(int id) => Occupied(id) && seats[id].State >= 2;
         public bool Placed(int id) => Occupied(id) && seats[id].State >= 3;
@@ -82,7 +95,11 @@ namespace PulseArena
             else BeginConnect();
         }
 
-        public static LanRoom Host(ILanTransport wire, string code) => new LanRoom(wire,code,true);
+        public static LanRoom Host(ILanTransport wire, string code, LanMode mode = LanMode.Sprint)
+        {
+            if (!Enum.IsDefined(typeof(LanMode),mode)) throw new ArgumentOutOfRangeException(nameof(mode));
+            return new LanRoom(wire,code,true) { Mode = mode, RemainingMs = DurationFor(mode) };
+        }
         public static LanRoom Join(ILanTransport wire, string code) => new LanRoom(wire,code,false);
 
         void BeginConnect()
@@ -110,8 +127,9 @@ namespace PulseArena
             if (nowMs < 0 || nowMs < now || nowMs > long.MaxValue - 120000)
                 throw new ArgumentOutOfRangeException(nameof(nowMs));
             if (now < 0) lastSeen = nowMs;
+            if (IsHost && Phase == LanPhase.Playing && !Frozen) AdvanceClock(nowMs-now);
             now = nowMs;
-            if (IsHost) Expire();
+            if (IsHost) { Expire(); if (wire == null) return; }
             else
             {
                 if (!Connected && retryUntil != 0 && now >= retryUntil)
@@ -134,13 +152,33 @@ namespace PulseArena
             else if (Connected && now-lastSent >= 750) Command("P",0);
         }
 
+        void AdvanceClock(long delta)
+        {
+            int before = Stage;
+            int ms = (int)Math.Min(delta,RemainingMs);
+            RemainingMs -= ms;
+            if (Mode == LanMode.Circuit && Stage != before)
+            {
+                // Invalidate every input for the preceding sequence, even if nobody scored.
+                Objective += Stage-before;
+                dirty = true;
+            }
+            if (Mode == LanMode.Reactor)
+            {
+                untilImpact -= ms;
+                while (untilImpact <= 0 && Integrity > 0)
+                {
+                    Integrity -= 10;
+                    Objective++;
+                    untilImpact += 3000;
+                    dirty = true;
+                }
+            }
+            if (RemainingMs == 0 || Integrity == 0) Finish();
+        }
+
         void Expire()
         {
-            if (Phase == LanPhase.Playing)
-            {
-                RemainingMs = (int)Math.Max(0,deadline-now);
-                if (RemainingMs == 0) Finish();
-            }
             dead.Clear();
             foreach (var pair in links)
                 if (now-pair.Value.Seen >= Silence) dead.Add(pair.Key);
@@ -151,6 +189,15 @@ namespace PulseArena
                 if (s.State != 1 || now < s.Expires) continue;
                 s.Ticket = null;
                 if (Phase == LanPhase.Lobby) { seats[i] = new Seat(); dirty = true; }
+            }
+            if (Shared && Phase == LanPhase.Playing)
+            {
+                int participants = CountAtLeast(2);
+                for (int i=2;i<=4;i++)
+                    if (seats[i].State == 1 && seats[i].Ticket != null) participants++;
+                if (participants < 2) Close("Not enough players",true);
+                else if (recalibrating && CountAtLeast(4) == participants)
+                { recalibrating = false; dirty = true; }
             }
         }
 
@@ -172,10 +219,11 @@ namespace PulseArena
             var f = Fields(ev.Payload);
             if (++current.Requests > 24 || f == null) { Deny(id,"protocol"); return; }
             if (current.Seat == 0) { Admit(id,current,f); return; }
-            if (f.Length != 7 || f[1] != "C" || f[2] != current.Challenge ||
+            if (f.Length != 8 || f[1] != "C" || f[2] != current.Challenge ||
                 !Number(f[3],int.MaxValue,out int seq) || seq < 1 ||
                 !Number(f[4],int.MaxValue,out int round) ||
-                !Number(f[6],int.MaxValue,out int value))
+                !Number(f[6],int.MaxValue,out int value) ||
+                !Number(f[7],int.MaxValue,out int reference))
             { Deny(id,"protocol"); return; }
             if (seq <= current.Sequence) return;
             current.Sequence = seq;
@@ -188,9 +236,12 @@ namespace PulseArena
                 s.Ticket = null;
                 return;
             }
-            if (round != Round) return;
+            if (round != Round || reference != AlignmentRevision) return;
             if (f[5] == "P" && value == 0) return;
-            if (f[5] == "A" && value <= 1) ApplyPlacement(current.Seat,value == 1);
+            if (f[5] == "A" && (value == 0 || (!Shared && value == 1))) ApplyPlacement(current.Seat,value == 1);
+            else if (f[5] == "Q" && Shared && value >= MinimumQuality && value <= 100)
+                ApplyPlacement(current.Seat,true,value);
+            else if (f[5] == "M" && Shared && value == 0) ResetAlignment();
             else if (f[5] == "R" && value <= 1) ApplyReady(current.Seat,value == 1);
             else if (f[5] == "T") ApplyHit(current.Seat,value);
             else Deny(id,"protocol");
@@ -213,7 +264,7 @@ namespace PulseArena
             }
             if (!resume)
             {
-                if (Phase != LanPhase.Lobby || Count >= 4) { Deny(id,"full"); return; }
+                if (Phase != LanPhase.Lobby || Count >= (Mode == LanMode.Duel ? 2 : 4)) { Deny(id,"full"); return; }
                 requested = 2;
                 while (Occupied(requested)) requested++;
                 seat = seats[requested];
@@ -254,6 +305,8 @@ namespace PulseArena
             lastSent = now;
             var b = new StringBuilder($"{ProtocolVersion} S {session} {++revision} {Round} {(int)Phase} {RemainingMs} {Objective}");
             for (int i=1;i<=4;i++) b.Append($" {seats[i].State} {seats[i].Score}");
+            b.Append($" {(int)Mode} {AlignmentRevision} {Integrity} {(recalibrating ? 1 : 0)}");
+            for (int i=1;i<=4;i++) b.Append($" {Quality(i)}");
             string snapshot = b.ToString();
             dead.Clear();
             foreach (var pair in links)
@@ -296,6 +349,12 @@ namespace PulseArena
             if (!welcomed || !Decode(f,decoded) || f[2] != session ||
                 decoded[5+(Self-1)*2] < 2) { Close("Invalid room data"); return; }
             if (decoded[0] <= revision) return;
+            if (revision > 0 && ((int)Mode != decoded[13] || decoded[14] < AlignmentRevision || decoded[1] < Round))
+            { Close("Invalid room revision"); return; }
+            Mode = (LanMode)decoded[13];
+            AlignmentRevision = decoded[14];
+            Integrity = decoded[15];
+            recalibrating = decoded[16] == 1;
             revision = decoded[0];
             Round = decoded[1];
             Phase = (LanPhase)decoded[2];
@@ -303,6 +362,7 @@ namespace PulseArena
             Objective = decoded[4];
             for (int i=1;i<=4;i++)
             {
+                seats[i].Quality = decoded[16+i];
                 seats[i].State = decoded[5+(i-1)*2];
                 seats[i].Score = decoded[6+(i-1)*2];
             }
@@ -327,30 +387,64 @@ namespace PulseArena
         bool Command(string verb,int value)
         {
             if (!Connected) return false;
-            if (!wire.Send(1,$"{ProtocolVersion} C {nonce} {++sequence} {Round} {verb} {value}"))
+            if (!wire.Send(1,$"{ProtocolVersion} C {nonce} {++sequence} {Round} {verb} {value} {AlignmentRevision}"))
             { Lost("Connection lost"); return false; }
             lastSent = now;
             return true;
         }
 
-        public bool SetPlaced(bool placed)
+        public bool Align(int revision,int quality)
         {
-            if (!Connected || Phase == LanPhase.Finished) return false;
-            if (IsHost) ApplyPlacement(1,placed);
-            else return Command("A",placed ? 1 : 0);
+            if (!Connected || !Shared || Phase == LanPhase.Finished || revision != AlignmentRevision ||
+                quality < MinimumQuality || quality > 100) return false;
+            if (!IsHost)
+            {
+                localTrackingLost = false;
+                return Command("Q",quality);
+            }
+            ApplyPlacement(1,true,quality);
             return true;
         }
 
-        void ApplyPlacement(int id,bool placed)
+        public bool ResetAlignment()
+        {
+            if (!Connected || !Shared || Phase == LanPhase.Finished) return false;
+            if (!IsHost)
+            {
+                localTrackingLost = true;
+                return Command("M",0);
+            }
+            AlignmentRevision++;
+            recalibrating = Phase == LanPhase.Playing;
+            for (int i=1;i<=4;i++) if (Online(i)) ApplyPlacement(i,false);
+            return true;
+        }
+
+        public bool SetPlaced(bool placed)
+        {
+            if (Shared && placed) return false;
+            if (!Connected || Phase == LanPhase.Finished) return false;
+            if (IsHost) ApplyPlacement(1,placed);
+            else
+            {
+                // Block local input immediately while old ready snapshots are still in flight.
+                localTrackingLost = !placed;
+                return Command("A",placed ? 1 : 0);
+            }
+            return true;
+        }
+
+        void ApplyPlacement(int id,bool placed,int quality = 0)
         {
             if (Phase == LanPhase.Finished) return;
+            seats[id].Quality = quality;
             seats[id].State = placed ? 3 : 2;
             dirty = true;
         }
 
         public bool SetReady(bool ready)
         {
-            if (!Connected || Phase == LanPhase.Finished || !Placed(Self)) return false;
+            if (!Connected || localTrackingLost || Phase == LanPhase.Finished || !Placed(Self)) return false;
             if (IsHost) ApplyReady(1,ready);
             else return Command("R",ready ? 1 : 0);
             return true;
@@ -366,7 +460,6 @@ namespace PulseArena
         public bool Start()
         {
             if (!CanStart || now < 0) return false;
-            deadline = now + Duration;
             Phase = LanPhase.Playing;
             dirty = true;
             return true;
@@ -381,9 +474,11 @@ namespace PulseArena
         bool ApplyHit(int id,int objective)
         {
             var s = seats[id];
-            if (Phase != LanPhase.Playing || CountAtLeast(4) < 2 || !Ready(id) ||
-                now < s.NextShot || objective != Objective || now >= deadline) return false;
+            if (Phase != LanPhase.Playing || Frozen || CountAtLeast(4) < 2 || !Ready(id) ||
+                now < s.NextShot || objective != Objective) return false;
             s.Score += 100;
+            untilImpact = 3000;
+            if (Won) Finish();
             s.NextShot = now + 400;
             Objective++;
             dirty = true;
@@ -392,6 +487,7 @@ namespace PulseArena
 
         void Finish()
         {
+            recalibrating = false;
             Phase = LanPhase.Finished;
             for (int i=1;i<=4;i++) if (Online(i)) seats[i].State = 2;
             dirty = true;
@@ -406,7 +502,10 @@ namespace PulseArena
                 if (!Online(i)) seats[i] = new Seat();
                 else { s.Score = 0; s.NextShot = 0; s.State = 2; }
             }
-            RemainingMs = Duration;
+            RemainingMs = RoundDurationMs;
+            Integrity = 100;
+            untilImpact = 3000;
+            if (Shared) AlignmentRevision++;
             Objective = 1;
             Round++;
             Phase = LanPhase.Lobby;

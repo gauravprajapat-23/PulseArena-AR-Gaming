@@ -50,7 +50,7 @@ namespace PulseArena
             public readonly Queue<byte[]> Output = new Queue<byte[]>();
             public readonly long Deadline = Stopwatch.GetTimestamp() + 5L * Stopwatch.Frequency;
             public bool Pending;
-            public int ReadCount, Written;
+            public int ReadCount, Written, Submitted;
 
             public Link(int id, Socket socket, bool pending)
             {
@@ -186,6 +186,7 @@ namespace PulseArena
                 link.Pending = false;
                 events.Enqueue(new LanEvent(LanEventKind.Connected, link.Id));
             }
+            link.Submitted = 0;
             if (!Flush(link, FramesPerPoll)) return false;
             var frame = link.Input;
             // Header and body can arrive in separate reads. Never allocate a buffer
@@ -258,13 +259,18 @@ namespace PulseArena
             foreach (char c in payload) if (c < 32 || c > 126) return false;
             foreach (var link in links)
             {
-                if (link.Id != connection || link.Pending || link.Output.Count == MaxPending) continue;
+                if (link.Id != connection || link.Pending || link.Output.Count >= MaxPending ||
+                    link.Submitted >= MaxPending) continue;
                 var data = new byte[payload.Length + 2];
                 data[0] = (byte)(payload.Length >> 8);
                 data[1] = (byte)(payload.Length & 255);
                 Encoding.ASCII.GetBytes(payload, 0, payload.Length, data, 2);
                 link.Output.Enqueue(data);
-                return true;
+                // A hit can arrive after the frame's Poll. Try one nonblocking write
+                // now, preserving FIFO order and partial writes for the next poll.
+                if (++link.Submitted > FramesPerPoll || link.Output.Count > 1) return true;
+                try { return Flush(link,1); }
+                catch (SocketException) { return false; }
             }
             return false;
         }

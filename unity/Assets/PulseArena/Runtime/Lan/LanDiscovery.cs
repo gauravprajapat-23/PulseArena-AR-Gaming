@@ -95,7 +95,7 @@ namespace PulseArena
             // Restrict unknown masks to nearby /24 peers. Manual TCP remains available.
             mask = loopback ? new byte[] { 255,0,0,0 } :
                 subnet == null || subnet.Equals(IPAddress.Any) ? new byte[] { 255,255,255,0 } : subnet.GetAddressBytes();
-            prefix = Encoding.ASCII.GetBytes("PA1?" + gamePort.ToString(CultureInfo.InvariantCulture) + "|");
+            prefix = Encoding.ASCII.GetBytes(LanProtocol.ProtocolVersion+"?" + gamePort.ToString(CultureInfo.InvariantCulture) + "|");
 
             try
             {

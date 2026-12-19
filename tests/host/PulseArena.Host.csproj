@@ -19,6 +19,8 @@
     <Compile Include="$(PulseArenaAssets)/Runtime/Lan/LanTransport.cs" Link="Runtime/LanTransport.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Lan/LanDiscovery.cs" Link="Runtime/LanDiscovery.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Lan/LanProtocol.cs" Link="Runtime/LanProtocol.cs" />
+    <Compile Include="$(PulseArenaAssets)/Runtime/Rules/SharedFrame.cs" Link="Runtime/Rules/SharedFrame.cs" />
+    <Compile Include="$(PulseArenaAssets)/Runtime/SharedController.cs" Link="Runtime/SharedController.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/LanController.cs" Link="Runtime/LanController.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Lan/LanRoom.cs" Link="Runtime/LanRoom.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/DefenseSound.cs" Link="Runtime/DefenseSound.cs" />

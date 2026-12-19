@@ -65,7 +65,7 @@ namespace PulseArena.Tests
             client.Poll(0);
             IPEndPoint endpoint = null;
             string query = Encoding.ASCII.GetString(peer.Receive(ref endpoint));
-            StringAssert.IsMatch(@"^PA1\?45678\|[0-9a-f]{32}$",query);
+            StringAssert.IsMatch(@"^PA2\?45678\|[0-9a-f]{32}$",query);
             string correct = query.Replace('?','!');
 
             void Send(string data)
@@ -75,7 +75,7 @@ namespace PulseArena.Tests
             }
 
             Send(query);
-            Send(correct.Replace("PA1","PA2"));
+            Send(correct.Replace("PA2","PA3"));
             Send(correct.Replace("45678","45679"));
             Send(correct + "|unexpected");
             Send(new string('x',4096));
@@ -103,14 +103,14 @@ namespace PulseArena.Tests
             using var peer = new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
             peer.Client.ReceiveTimeout = 1000;
             var dst = new IPEndPoint(IPAddress.Loopback,host.DiscoveryPort);
-            string valid = "PA1?42740|" + new string('a',32);
+            string valid = "PA2?42740|" + new string('a',32);
             void Send(string message)
             {
                 byte[] packet = Encoding.ASCII.GetBytes(message);
                 peer.Send(packet,packet.Length,dst);
             }
 
-            Send(valid.Replace("PA1","PA2"));
+            Send(valid.Replace("PA2","PA3"));
             Send(valid.Replace("42740","42741"));
             Send(valid.Replace('a','z'));
             Send(valid + "|ignored");

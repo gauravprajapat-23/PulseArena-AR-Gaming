@@ -16,7 +16,7 @@ namespace PulseArena
         static readonly Color Mint = new Color(.3f, 1f, .74f);
         static readonly Color Amber = new Color(1f, .71f, .22f);
         static readonly int Tint = Shader.PropertyToID("_Tint");
-        public Vector3 Center => crystal.position;
+        public Vector3 Center => shared != null && shared.gameObject.activeSelf ? root.position : crystal.position;
 
         public ArenaArt(Shader shader)
         {
@@ -78,6 +78,7 @@ namespace PulseArena
 
         void Visible(bool playing)
         {
+            HideShared();
             if (formation != null) formation.gameObject.SetActive(false);
             if (crystal.gameObject.activeSelf != playing)
             {

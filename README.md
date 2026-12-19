@@ -6,7 +6,7 @@ Choose **Modes** on the Unity opening screen. **Guided defense** teaches the fir
 
 The [native Android project](unity/README.md) uses Unity, AR Foundation and ARCore. It supports aiming with the phone and directly tapping the prism. The [WebXR experiment](prototype/target-lab/) is also available for a browser trial. Both use original geometry.
 
-**Modes → LAN rooms** opens [LAN Sprint](unity/LAN.md) for 2–4 players on trusted private Wi-Fi. Each phone places a local AR target. The host runs the countdown and resolves hits. [Host tests](docs/qa/evidence/AR-P04.md) passed. Shared physical alignment and handset trials remain pending.
+**Modes → LAN rooms** offers [Pulse Duel, Arena Circuit and Team Reactor](unity/SHARED_AR.md) on a shared table using an [A4 marker](unity/SharedMarker.svg). [LAN Sprint](unity/LAN.md) keeps separate placements. Use trusted private Wi-Fi. [Host verification](docs/qa/evidence/AR-P05.md) covers synthetic tracking and local sockets. Handset validation remains pending.
 
 ## Build and test native Target Lab
 

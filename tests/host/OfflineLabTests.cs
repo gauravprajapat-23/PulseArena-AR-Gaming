@@ -228,6 +228,106 @@ namespace PulseArena.Tests
             Assert.IsTrue(host.Connected);
         }
 
+        void Mark(string label,float x,float z)
+        {
+            var rays = (ARRaycastManager)SceneObject.Scene[typeof(ARRaycastManager)];
+            rays.hit.pose = new Pose(new Vector3(x,0,z),Quaternion.identity);
+            Advance(6);
+            Assert.IsTrue(room.MarkerSteady);
+            Tap("Mark "+label);
+        }
+
+        [Test]
+        public void HostMenuSelectsAllSharedModes()
+        {
+            Tap("Modes");
+            Tap("LAN rooms");
+            Tap("Create room");
+            Tap("Pulse Duel");
+            Expect("virtual gates");
+            Tap("Arena Circuit");
+            Expect("Three 30s rounds");
+            Tap("Team Reactor");
+            Expect("five drone waves");
+            Tap("LAN Sprint");
+            Expect("Separate tables");
+            Assert.IsFalse(room.IsRunning);
+        }
+
+        [TestCase(LanMode.Duel)]
+        [TestCase(LanMode.Circuit)]
+        [TestCase(LanMode.Reactor)]
+        public void SharedControllerRejectsInvalidMarksScoresAndRevokesOnDrift(LanMode mode)
+        {
+            Tap("Modes");
+            Tap("LAN rooms");
+            using var tcp = TcpLanTransport.Listen("127.0.0.1",0);
+            using var host = LanRoom.Host(tcp,"122333",mode);
+            using var peer = LanRoom.Join(TcpLanTransport.Connect("127.0.0.1",tcp.Port),"122333");
+            game.AttachTestLan(host);
+            void Pump(Func<bool> ready)
+            {
+                for (int i=0;i<500 && !ready();i++)
+                {
+                    long ms = (long)(Time.realtimeSinceStartupAsDouble*1000);
+                    peer.Poll(ms);
+                    HostScene.Invoke(game,"Update");
+                    System.Threading.Thread.Sleep(1);
+                }
+                Assert.IsTrue(ready());
+                Draw();
+            }
+            Pump(() => peer.Connected);
+            Tap("I’m 18+ · Scan table");
+            ARSession.state = ARSessionState.SessionTracking;
+            Mark("O",0,0);
+            Mark("F",.12f,0);
+            Mark("R",0,.12f);
+            Mark("O again",0,0);
+            Assert.IsFalse(host.Placed(1));
+            Expect("Mark O");
+            // Complete a second scan on a table rotated 90 degrees.
+            Mark("O",0,0);
+            Mark("F",.12f,0);
+            Mark("R",0,-.12f);
+            Mark("O again",0,0);
+            Advance();
+            Assert.IsTrue(host.Placed(1));
+            Assert.AreEqual(100,host.Quality(1));
+            Tap("Ready");
+            Assert.IsFalse(host.CanStart);
+            // The simulated peer may have timed out during the deliberately long bad scan.
+            Pump(() => peer.CanReconnect || peer.Placed(1));
+            if (peer.CanReconnect)
+            {
+                Assert.IsTrue(peer.Reconnect(TcpLanTransport.Connect("127.0.0.1",tcp.Port)));
+                Pump(() => peer.Connected);
+            }
+            Assert.IsTrue(peer.Align(host.AlignmentRevision,90));
+            Pump(() => peer.Placed(2));
+            Assert.IsTrue(peer.SetReady(true));
+            Pump(() => host.CanStart);
+            Tap("Start match");
+            Advance();
+            Tap("Pulse");
+            Advance();
+            Assert.AreEqual(100,host.Score(1));
+            Pump(() => peer.Score(1)==100);
+            var anchor = room.Anchor;
+            anchor.position = new Vector3(.025f,0,0);
+            Advance();
+            Assert.IsFalse(host.CanPlay);
+            Assert.IsFalse(room.IsRunning);
+            Assert.IsTrue(host.Frozen);
+            Assert.AreEqual(2,host.AlignmentRevision);
+            Assert.IsFalse(host.Placed(2));
+            Assert.IsFalse(host.Hit(host.Objective));
+            Pump(() => peer.AlignmentRevision == 2);
+            Assert.IsFalse(peer.CanPlay);
+            Assert.AreEqual(100,peer.Score(1));
+            Tap("End room");
+        }
+
         void AimAt(int index)
         {
             var pos = ArenaArt.Current.Position(index,PlayerPrefs.GetInt("reduceMotion",0) == 1);

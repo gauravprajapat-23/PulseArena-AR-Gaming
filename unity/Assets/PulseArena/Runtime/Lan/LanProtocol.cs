@@ -5,12 +5,13 @@ using System.Text;
 
 namespace PulseArena
 {
+    public enum LanMode { Sprint, Duel, Circuit, Reactor }
     public enum LanPhase { Lobby, Playing, Finished, Closed }
 
     // Strict, fixed-width roster. No user text, poses, biometrics or camera buffers.
     internal static class LanProtocol
     {
-        public const string ProtocolVersion = "PA1";
+        public const string ProtocolVersion = "PA2";
         public static string Secret()
         {
             byte[] bytes = new byte[16];
@@ -70,26 +71,57 @@ namespace PulseArena
             return fields;
         }
 
-        // PA1 S session revision round phase milliseconds objective [flags score] x 4
+        public const int SnapshotValues = 21;
+        public static int DurationFor(LanMode mode) => mode == LanMode.Sprint ? LanRoom.Duration : 90000;
+        public static int StageFor(LanMode mode,int time,int hits)
+        {
+            if (mode == LanMode.Circuit) return Math.Min(3,1+(DurationFor(mode)-time)/30000);
+            if (mode == LanMode.Reactor) return Math.Min(5,1+hits/4);
+            return 1;
+        }
+
+        // PA2 S session revision round phase milliseconds objective [state score] x 4
+        //       mode alignmentRevision integrity recalibrating [confidence] x 4
         public static bool Decode(string[] f, int[] values)
         {
-            if (f == null || f.Length != 16 || f[1] != "S" || !Hex(f[2])) return false;
-            for (int i=0; i<13; i++)
+            if (f == null || f.Length != SnapshotValues+3 || f[1] != "S" || !Hex(f[2]) ||
+                values == null || values.Length < SnapshotValues) return false;
+            for (int i=0; i<SnapshotValues; i++)
                 if (!Number(f[3+i],int.MaxValue,out values[i])) return false;
-            if (values[0] < 1 || values[1] < 1 || values[2] > 2 ||
-                values[3] > LanRoom.Duration || values[4] < 1) return false;
-            if ((values[2] == (int)LanPhase.Finished) != (values[3] == 0)) return false;
-            int total = 0;
-            for (int i=5;i<13;i+=2)
+            if (values[0] < 1 || values[1] < 1 || values[2] > 2 || values[4] < 1 ||
+                values[13] > (int)LanMode.Reactor || values[14] < 1 || values[16] > 1) return false;
+            var mode = (LanMode)values[13];
+            var phase = (LanPhase)values[2];
+            int time = values[3], integrity = values[15], duration = DurationFor(mode);
+            if (time > duration || integrity > 100 || integrity%10 != 0 ||
+                (mode != LanMode.Reactor && integrity != 100) ||
+                (values[16] == 1 && (phase != LanPhase.Playing || mode == LanMode.Sprint))) return false;
+
+            int hits = 0, members = 0;
+            for (int i=0;i<4;i++)
             {
                 // 0 empty, 1 disconnected, 2 online, 3 placed, 4 placed and ready.
-                int state = values[i], score = values[i+1];
-                if (state > 4 || (values[2] == (int)LanPhase.Finished && state > 2) || (i == 5 && state < 2) || (state == 0 && score != 0) ||
-                    score > 15000 || score % 100 != 0) return false;
-                total += score;
+                int state = values[5+2*i], score = values[6+2*i], quality = values[17+i];
+                if (state > 4 || (phase == LanPhase.Finished && state > 2) ||
+                    (i == 0 && state < 2) || (state == 0 && score != 0) ||
+                    (mode == LanMode.Duel && i >= 2 && state != 0) ||
+                    score > duration/400*100 || score % 100 != 0) return false;
+                if (mode != LanMode.Sprint && state >= 3)
+                {
+                    if (quality < LanRoom.MinimumQuality || quality > 100) return false;
+                }
+                else if (quality != 0) return false;
+                if (state > 0) members++;
+                hits += score/100;
             }
-            return values[4] == 1 + total / 100 &&
-                (values[2] != (int)LanPhase.Lobby || (total == 0 && values[3] == LanRoom.Duration));
+            if (phase == LanPhase.Lobby && (hits != 0 || time != duration || integrity != 100)) return false;
+            if (phase != LanPhase.Lobby && members < 2) return false;
+            bool reactor = mode == LanMode.Reactor;
+            if (reactor && (hits > 20 || (hits == 20 && integrity == 0))) return false;
+            bool finished = time == 0 || (reactor && (integrity == 0 || hits == 20));
+            if (finished != (phase == LanPhase.Finished)) return false;
+            int skipped = mode == LanMode.Circuit ? StageFor(mode,time,hits)-1 : (100-integrity)/10;
+            return values[4] == 1 + hits + skipped;
         }
     }
 }

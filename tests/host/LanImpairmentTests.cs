@@ -13,12 +13,13 @@ namespace PulseArena.Tests
         {
             public long Now;
             public int Sent, Retries;
+            public bool Retry = true;
 
             public long Arrival(long tail)
             {
                 int n = ++Sent;
                 int delay = 20 + (n * 3 % 4) * 20;
-                if (n % 5 == 0)
+                if (Retry && n % 5 == 0)
                 {
                     // Lose the first transmission. Subsequent bytes queue behind its retry.
                     Retries++;
@@ -79,8 +80,8 @@ namespace PulseArena.Tests
             public bool Send(int connection, string payload)
             {
                 if (!routes.TryGetValue(connection,out var route)) return false;
-                if (payload.StartsWith("PA1 C ",StringComparison.Ordinal) && payload.Contains(" T ")) LastCommand = payload;
-                if (payload.StartsWith("PA1 S ",StringComparison.Ordinal)) route.Other.LastSnapshot = payload;
+                if (payload.StartsWith("PA2 C ",StringComparison.Ordinal) && payload.Contains(" T ")) LastCommand = payload;
+                if (payload.StartsWith("PA2 S ",StringComparison.Ordinal)) route.Other.LastSnapshot = payload;
                 route.Tail = clock.Arrival(route.Tail);
                 route.Other.incoming.Add((route.Tail,new LanEvent(LanEventKind.Message,route.RemoteId,payload)));
                 return true;
@@ -99,7 +100,7 @@ namespace PulseArena.Tests
                 route.Other.routes.Remove(route.RemoteId);
                 incoming.RemoveAll(x => x.Item.Connection == connection);
                 events.Enqueue(new LanEvent(LanEventKind.Disconnected,connection));
-                // Deliver a graceful close after the last reliable frame, including PA1 X.
+                // Deliver a graceful close after the last reliable frame, including PA2 X.
                 route.Other.incoming.Add((route.Tail,new LanEvent(LanEventKind.Disconnected,route.RemoteId)));
             }
 
@@ -119,12 +120,13 @@ namespace PulseArena.Tests
             public LanRoom Host => Rooms[0];
             public LanRoom Peer => Rooms[1];
 
-            public Match(int size)
+            public Match(int size,LanMode mode = LanMode.Sprint,bool retry = true)
             {
+                clock.Retry = retry;
                 Rooms = new LanRoom[size];
                 Wires = new Endpoint[size];
                 Server = Wires[0] = new Endpoint(clock);
-                Rooms[0] = LanRoom.Host(Server,Code);
+                Rooms[0] = LanRoom.Host(Server,Code,mode);
                 for (int i = 1; i < size; i++)
                     Rooms[i] = LanRoom.Join(Wires[i] = Server.Dial(),Code);
             }
@@ -147,7 +149,7 @@ namespace PulseArena.Tests
                     Assert.IsTrue(room.Connected);
                     Assert.AreEqual(Rooms.Length,room.Count);
                     Assert.AreEqual(LanPhase.Lobby,room.Phase);
-                    Assert.IsTrue(room.SetPlaced(true));
+                    Assert.IsTrue(room.Shared ? room.Align(1,85) : room.SetPlaced(true));
                 }
                 Advance(1000);
                 foreach (var room in Rooms) Assert.IsTrue(room.SetReady(true));
@@ -185,13 +187,96 @@ namespace PulseArena.Tests
                         Assert.AreEqual(Host.Ready(m.Self),r.Ready(m.Self));
                     }
                 }
-                Assert.Greater(clock.Retries,0);
+                if (clock.Retry) Assert.Greater(clock.Retries,0);
+                else Assert.Zero(clock.Retries);
             }
 
             public void Dispose()
             {
                 foreach (var room in Rooms) room.Dispose();
             }
+        }
+
+        [TestCase(2,LanMode.Duel)]
+        [TestCase(3,LanMode.Circuit)]
+        [TestCase(4,LanMode.Reactor)]
+        public void SharedRecoveryWithDelayRetriesAndStaleUpdates(int size,LanMode mode)
+        {
+            using var match = new Match(size,mode);
+            match.Start();
+            var wire = match.Wires[1];
+            var peer = match.Peer;
+            var original = wire.LastSnapshot;
+            Assert.IsTrue(peer.Hit(1));
+            match.Advance(600);
+            match.Converged(LanPhase.Playing,100);
+            Assert.IsTrue(peer.SetPlaced(false));
+            Assert.IsFalse(peer.Hit(2));
+            Assert.IsFalse(peer.SetReady(true));
+            match.Advance(600);
+            Assert.IsFalse(match.Host.Placed(peer.Self));
+            Assert.IsTrue(match.Host.ResetAlignment());
+            match.Advance(600);
+            int time = match.Host.RemainingMs;
+            wire.Inject(1,original);
+            match.Server.Inject(wire.ServerId,wire.LastCommand);
+            match.Advance(800);
+            match.Converged(LanPhase.Playing,100);
+            foreach (var r in match.Rooms)
+            {
+                Assert.IsTrue(r.Frozen);
+                Assert.AreEqual(2,r.AlignmentRevision);
+                Assert.AreEqual(time,r.RemainingMs);
+                Assert.IsTrue(r.Align(2,97));
+            }
+            match.Advance(600);
+            foreach (var r in match.Rooms) Assert.IsTrue(r.SetReady(true));
+            match.Advance(600);
+            Assert.IsTrue(match.Rooms.All(r => r.CanPlay && r.Quality(peer.Self) == 97));
+            Assert.IsTrue(peer.Hit(peer.Objective));
+            match.Advance(600);
+            match.Converged(LanPhase.Playing,200);
+        }
+
+        // Validation echo on the originating peer's simulated monotonic clock.
+        // This stresses delivery and correctness. Hardware latency is a separate gate.
+        [TestCase(2,LanMode.Duel)]
+        [TestCase(2,LanMode.Circuit)]
+        [TestCase(3,LanMode.Circuit)]
+        [TestCase(4,LanMode.Circuit)]
+        [TestCase(2,LanMode.Reactor)]
+        [TestCase(3,LanMode.Reactor)]
+        [TestCase(4,LanMode.Reactor)]
+        public void OriginatingPeerReceivesOneHundredValidatedEchoes(int size,LanMode mode)
+        {
+            foreach (bool retry in new[] { false, true }) Measure(size,mode,retry);
+        }
+
+        static void Measure(int size,LanMode mode,bool retry)
+        {
+            var delays = new List<int>();
+            for (int run=0;run<5;run++)
+            {
+                using var match = new Match(size,mode,retry);
+                match.Start();
+                var peer = match.Peer;
+                for (int i=1;i<=20;i++)
+                {
+                    Assert.IsTrue(peer.Hit(peer.Objective));
+                    int elapsed = 0;
+                    while (elapsed<700 && peer.Score(peer.Self) < 100*i)
+                    {
+                        match.Advance(20);
+                        elapsed += 20;
+                    }
+                    Assert.AreEqual(100*i,peer.Score(peer.Self));
+                    delays.Add(elapsed);
+                    match.Advance(700-elapsed);
+                }
+                match.Converged(mode==LanMode.Reactor ? LanPhase.Finished : LanPhase.Playing,2000);
+            }
+            delays.Sort();
+            TestContext.Progress.WriteLine($"Simulated echo retry={retry} {mode} {size} seats n={delays.Count} p95={delays[94]} ms max={delays[99]} ms");
         }
 
         [TestCase(2)]
