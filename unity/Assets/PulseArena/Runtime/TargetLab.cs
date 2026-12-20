@@ -28,14 +28,8 @@ namespace PulseArena
         {
             Application.targetFrameRate = 30;
             room = gameObject.AddComponent<RoomProvider>();
-            Shader shader = Resources.Load<Shader>("PulsePrism");
-            if (!shader || !shader.isSupported)
-            {
-                message = "Prism rendering is unavailable. Check the graphics settings and shader.";
-                screen = ScreenState.Failure;
-                return;
-            }
-            art = new ArenaArt(shader);
+            InitializeShell();
+            TryLoadArt();
             volume = PlayerPrefs.GetInt("cueVolume", 2);
             haptics = PlayerPrefs.GetInt("damageHaptics", 0) == 1;
             reducedMotion = PlayerPrefs.GetInt("reduceMotion", 0) == 1;
@@ -110,12 +104,14 @@ namespace PulseArena
 
         void Update()
         {
+            if (shell != Shell.None) { UpdateShell(); return; }
             if (panel == MenuPanel.Lan) { UpdateLan(); return; }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (panel != MenuPanel.None) panel = MenuPanel.None;
+                if (panel == MenuPanel.Modes && modesFromHome) ReturnToHome();
+                else if (panel != MenuPanel.None) panel = MenuPanel.None;
                 else if (screen == ScreenState.Active) Interrupt("manual", "Round paused.");
-                else if (screen == ScreenState.Briefing) Application.Quit();
+                else if (screen == ScreenState.Briefing || screen == ScreenState.Results) ReturnToHome();
                 else Leave();
                 return;
             }
@@ -158,7 +154,7 @@ namespace PulseArena
             round.Tick(now);
             trial.Frame(now);
             if (HandleClock()) return;
-            art.Present(room.Anchor, round.Offset, (float)(60 - round.SecondsLeft), reducedMotion);
+            art.Present(room.Anchor, round.Offset, (float)(60 - round.SecondsLeft), StillEffects);
             presentedId = round.TargetId;
             locked = AimingAtTarget(room.Camera.pixelRect.center);
             art.Focus(locked);
@@ -251,6 +247,7 @@ namespace PulseArena
 
         void OnApplicationFocus(bool focused)
         {
+            if (!focused && shell == Shell.Practice) practicePaused = true;
             if (panel == MenuPanel.Lan && !focused && room && !room.IsStarting) { SuspendLan(); return; }
             if (!focused && room && !room.IsStarting)
                 Interrupt("focus", "The game lost focus.");
@@ -258,6 +255,7 @@ namespace PulseArena
 
         void OnApplicationPause(bool paused)
         {
+            if (paused && shell == Shell.Practice) practicePaused = true;
             if (panel == MenuPanel.Lan && paused && room && !room.IsStarting) { SuspendLan(); return; }
             if (paused && room && !room.IsStarting)
                 Interrupt("background", "You left the game.");

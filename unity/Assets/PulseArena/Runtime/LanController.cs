@@ -8,7 +8,7 @@ namespace PulseArena
     // LAN Sprint shares a logical objective. Each phone places its own local AR anchor.
     public sealed partial class TargetLab
     {
-        enum NetworkPage { Landing, Host, Join, Room }
+        enum NetworkPage { Landing, Host, Join, Room, Teams }
         NetworkPage page;
         LanRoom lan;
         LanDiscovery finder;
@@ -16,6 +16,10 @@ namespace PulseArena
         string localIp = "", remoteIp = "", entryCode = "", networkHint = "";
         int addressIndex, foundIndex, visibleTarget, placementRound;
         bool scanning, placed;
+        int selectedLimit = 4, roomName;
+        int pendingTarget, priorScore;
+        string hitHint = "";
+        double hintUntil, copiedUntil;
         double lastFrame, nextPulse;
         GUIStyle fieldStyle;
         readonly LabRound sprintLayout = new LabRound();
@@ -66,7 +70,8 @@ namespace PulseArena
                 if (host)
                 {
                     socket = TcpLanTransport.Listen(localIp);
-                    lan = LanRoom.Host(socket,LanProtocol.NewCode(),selectedMode);
+                    lan = LanRoom.Host(socket,LanProtocol.NewCode(),selectedMode,
+                        selectedMode == LanMode.Duel ? 2 : selectedLimit,roomName);
                 }
                 else
                 {
@@ -99,15 +104,21 @@ namespace PulseArena
             if (scanning || placed) PowerDown();
             scanning = placed = false;
             visibleTarget = 0;
-            nextPulse = 0;
+            nextPulse = copiedUntil = hintUntil = 0;
+            pendingTarget = 0;
         }
 
         void BackLan()
         {
+            if (page == NetworkPage.Teams) { page = NetworkPage.Room; return; }
             if (scanning || placed) { SuspendLan(); return; }
             CloseLan();
             remoteIp = "";
-            if (page == NetworkPage.Landing) panel = MenuPanel.Modes;
+            if (page == NetworkPage.Landing)
+            {
+                if (lanFromHome) { lanFromHome = false; ReturnToHome(); }
+                else panel = MenuPanel.Modes;
+            }
             page = NetworkPage.Landing;
         }
 
@@ -117,6 +128,8 @@ namespace PulseArena
             if (lan != null && lan.Connected && lan.Phase != LanPhase.Finished) lan.SetPlaced(false);
             scanning = placed = false;
             visibleTarget = 0;
+            pendingTarget = 0;
+            hintUntil = 0;
             PowerDown();
             networkHint = hint;
         }
@@ -140,6 +153,8 @@ namespace PulseArena
                 networkHint = "Local network lost. Check Wi-Fi and reopen the room.";
                 return;
             }
+            if (page == NetworkPage.Teams && (!lan.Connected || lan.Phase != LanPhase.Lobby))
+                page = NetworkPage.Room;
             if (finder != null && lan.Phase != LanPhase.Lobby) StopFinding();
             if ((placed || scanning) && (placementRound != lan.Round ||
                 (lan.Shared && scanRevision != lan.AlignmentRevision)))
@@ -188,6 +203,12 @@ namespace PulseArena
             if (!placed || !LanTracking()) return;
             lastFrame = Now;
             if (!lan.CanPlay) { art.Hide(); visibleTarget = 0; return; }
+            if (pendingTarget != 0 && pendingTarget != lan.Objective)
+            {
+                hitHint = lan.Score(lan.Self) > priorScore ? "+100" : "Target changed";
+                hintUntil = Now+.6;
+                pendingTarget = 0;
+            }
             visibleTarget = lan.Objective;
             PresentObjective((lan.RoundDurationMs-lan.RemainingMs)/1000f);
             locked = AimingAtTarget(room.Camera.pixelRect.center);
@@ -217,7 +238,13 @@ namespace PulseArena
             if (!placed || !lan.CanPlay || Now < nextPulse || visibleTarget != lan.Objective ||
                 !LanTracking()) return;
             nextPulse = Now + .4;
-            if (AimingAtTarget(pixels)) lan.Hit(visibleTarget);
+            hintUntil = Now+.55;
+            pendingTarget = 0;
+            if (!AimingAtTarget(pixels)) { hitHint = "Miss"; return; }
+            priorScore = lan.Score(lan.Self);
+            if (!lan.Hit(visibleTarget)) { hitHint = "Try again"; return; }
+            hitHint = "Sent";
+            pendingTarget = visibleTarget;
         }
 
         void DrawLan()
@@ -239,21 +266,27 @@ namespace PulseArena
                     return;
                 }
                 Chip(new Rect(14,12,202,50),ModeStatus(),Mint);
-                if (lan.Shared && Button(new Rect(width-201,72,187,46),"Marker moved"))
+                if (lan.Mode == LanMode.Reactor && Button(new Rect(14,72,202,48),
+                    lan.GuardArmed ? "Guard active" : lan.CanGuard ? "Guard" : "Guard spent",true,lan.CanGuard))
+                    lan.Guard();
+                if (lan.Shared && Button(new Rect(width-201,72,187,48),"Marker moved"))
                 { MarkerMoved(); return; }
                 Chip(new Rect(width/2-68,12,136,50),$"{(lan.RemainingMs+999)/1000}s left",Color.white);
                 string scores = "";
-                for (int i=1;i<=4;i++)
-                    if (lan.Occupied(i)) scores += $"P{i} {lan.Score(i)}{(lan.Ready(i) ? "" : " *")}   ";
-                Chip(new Rect(14,height-76,width-201,62),
-                    (locked ? "Locked" : lan.Mode == LanMode.Duel ? "Aim at gate" : lan.Mode == LanMode.Reactor ? "Tag drone" : "Aim at prism")+"   /   "+scores,locked ? Gold : Color.white);
+                for (int i=1;i<=lan.Limit;i++)
+                    if (lan.Occupied(i)) scores += $"P{i} {lan.Score(i)}{(lan.Ready(i) ? "" : " out")}   ";
+                string cue = Now < hintUntil ? hitHint : locked ? "Locked" : lan.Mode == LanMode.Duel ?
+                    "Aim at gate" : lan.Mode == LanMode.Reactor ? "Tag drone" : "Aim at prism";
+                if (lan.Mode == LanMode.Reactor) cue += $"   /   {lan.Team(lan.Self)} · P{lan.Self}";
+                Chip(new Rect(14,height-76,width-201,62),cue+"\n"+scores.TrimEnd(),locked ? Gold : Color.white);
                 var pulse = new Rect(width-174,height-76,160,62);
                 var e = Event.current;
                 if (e.type == EventType.MouseDown && e.button == 0)
                 {
                     pressedId = pulse.Contains(e.mousePosition) && Now >= nextPulse ? visibleTarget : -1;
                     if (e.mousePosition.y > 66 && e.mousePosition.y < height-82 &&
-                        !(lan.Shared && e.mousePosition.x >= width-201 && e.mousePosition.y <= 118))
+                        !(lan.Shared && e.mousePosition.x >= width-201 && e.mousePosition.y <= 120) &&
+                        !(lan.Mode == LanMode.Reactor && e.mousePosition.x <= 216 && e.mousePosition.y <= 120))
                     {
                         var p = GUI.matrix.MultiplyPoint3x4(e.mousePosition);
                         SendPulse(new Vector2(p.x,Screen.height-p.y));
@@ -272,11 +305,16 @@ namespace PulseArena
             float x = (width-580)/2, y = (height-336)/2;
             Fill(new Rect(x,y,580,336),Panel);
             if (page == NetworkPage.Room) { RoomMenu(x,y); return; }
-            Text(new Rect(x+16,y+10,395,48),"LAN rooms",27,Mint,true,TextAnchor.MiddleLeft);
+            if (page == NetworkPage.Teams) { TeamMenu(x,y); return; }
+            Text(new Rect(x+16,y+10,395,48),page == NetworkPage.Host ? "Create room" :
+                page == NetworkPage.Join ? "Join room" : "LAN rooms",27,Mint,true,TextAnchor.MiddleLeft);
             if (Button(new Rect(x+444,y+10,120,48),"Back")) { BackLan(); return; }
             if (page == NetworkPage.Landing)
             {
-                Text(new Rect(x+16,y+66,548,96),
+                Text(new Rect(x+16,y+61,548,26),addresses.Length > 0 ?
+                    "Local interface detected · Check for private Wi-Fi" : "No local address detected · Check Wi-Fi or enter an IP",
+                    16,Gold,true);
+                Text(new Rect(x+16,y+88,548,80),
                     "2–4 players on trusted private Wi-Fi or a hotspot. Use one printed marker for Pulse Duel, Arena Circuit or Team Reactor. LAN Sprint uses separate tables.",17,Soft);
                 if (Button(new Rect(x+16,y+172,267,60),"Create room",true)) page = NetworkPage.Host;
                 if (Button(new Rect(x+297,y+172,267,60),"Join room")) page = NetworkPage.Join;
@@ -293,12 +331,17 @@ namespace PulseArena
                     if (Button(new Rect(x+16+138*i,y+61,134,48),ModeNames[i],(int)selectedMode==i))
                         selectedMode = (LanMode)i;
                 Text(new Rect(x+16,y+111,548,36),ModeRules[(int)selectedMode],15,Soft);
-                localIp = Field(new Rect(x+16,y+149,334,50),localIp,15);
-                if (Button(new Rect(x+362,y+149,202,50),"Next interface",false,addresses.Length>1))
+                bool duel = selectedMode == LanMode.Duel;
+                if (Button(new Rect(x+16,y+149,166,48),"Name · "+LanRoom.NameAt(roomName)))
+                    roomName = (roomName+1)%LanRoom.NameCount;
+                if (Button(new Rect(x+189,y+149,129,48),$"Limit · {(duel ? 2 : selectedLimit)}",false,!duel))
+                    selectedLimit = selectedLimit == 4 ? 2 : selectedLimit+1;
+                if (Button(new Rect(x+326,y+149,238,48),"Next interface",false,addresses.Length>1))
                     localIp = addresses[++addressIndex % addresses.Length];
                 Text(new Rect(x+16,y+201,548,60),networkHint.Length == 0 ?
-                    "Use this phone’s Wi-Fi or hotspot IPv4 address. Opening a room allows nearby discovery." : networkHint,16,Soft);
-                if (Button(new Rect(x+16,y+266,548,54),"Open private room",true,ValidIp(localIp))) OpenRoom(true);
+                    "Enter this phone’s Wi-Fi IPv4 below. Nearby discovery starts when you open the room." : networkHint,16,Soft);
+                localIp = Field(new Rect(x+16,y+266,247,54),localIp,15);
+                if (Button(new Rect(x+272,y+266,292,54),"Open private room",true,ValidIp(localIp))) OpenRoom(true);
                 return;
             }
 
@@ -324,8 +367,10 @@ namespace PulseArena
                 if (finder != null) FindRooms(false);
             }
             float inset = addresses.Length > 1 ? 215 : 0;
-            Text(new Rect(x+16+inset,y+204,548-inset,56),networkHint.Length == 0 ?
-                "Enter an address manually if discovery is blocked." : networkHint,16,Soft);
+            string joinTip = remoteIp.Length > 0 && !ValidIp(remoteIp) ? "Use a private IPv4 address." :
+                entryCode.Length > 0 && !LanDiscovery.ValidCode(entryCode) ? "Use six digits, including leading zeros." :
+                networkHint.Length == 0 ? "Enter an address manually if discovery is blocked." : networkHint;
+            Text(new Rect(x+16+inset,y+204,548-inset,56),joinTip,16,Soft);
             if (Button(new Rect(x+16,y+266,548,54),"Connect",true,
                 ValidIp(remoteIp) && LanDiscovery.ValidCode(entryCode))) OpenRoom(false);
         }
@@ -340,14 +385,51 @@ namespace PulseArena
                 fieldStyle = new GUIStyle(GUI.skin.textField) { fontSize = 20, alignment = TextAnchor.MiddleCenter };
                 fieldStyle.normal.textColor = Color.white;
             }
+            Fill(box,Navy);
             return GUI.TextField(box,value,limit,fieldStyle);
+        }
+
+        void TeamMenu(float x,float y)
+        {
+            Text(new Rect(x+16,y+8,415,48),"Reactor squads",24,Mint,true,TextAnchor.MiddleLeft);
+            if (Button(new Rect(x+444,y+8,120,48),"Back")) { BackLan(); return; }
+            for (int i=1;i<=4;i++)
+            {
+                float left = x+16+(i-1)%2*278;
+                float top = y+62+(i-1)/2*52;
+                if (i > lan.Limit) continue;
+                string card = !lan.Occupied(i) ? "Open seat" :
+                    $"P{i}{(i == lan.Self ? " · You" : "")}   {lan.Team(i)}   {(!lan.Online(i) ? "Offline" : lan.Ready(i) ? "Ready" : "Lobby")}";
+                Chip(new Rect(left,top,270,46),card,lan.Team(i) == Squad.Sun ? Gold : lan.Team(i) == Squad.Tide ? Mint : Soft);
+            }
+            string help = lan.Ready(lan.Self) ? "Your squad is locked while ready. Pause to change it." :
+                "Switches may swap unready seats to keep squad sizes balanced.";
+            Text(new Rect(x+16,y+165,548,91),"Both squads protect the same reactor. Tap Guard to block one hit per wave. "+help,16,Soft);
+            if (Button(new Rect(x+16,y+268,175,51),"Sun · Triangle",lan.Team(lan.Self)==Squad.Sun,lan.CanChoose(Squad.Sun)))
+                lan.Choose(Squad.Sun);
+            if (Button(new Rect(x+199,y+268,174,51),"Tide · Square",lan.Team(lan.Self)==Squad.Tide,lan.CanChoose(Squad.Tide)))
+                lan.Choose(Squad.Tide);
+            if (lan.IsHost)
+            {
+                if (Button(new Rect(x+381,y+268,183,51),"Auto balance",false,lan.CanBalance)) lan.AutoBalance();
+            }
+            else Chip(new Rect(x+381,y+268,183,51),"Host balances",Soft);
         }
 
         void RoomMenu(float x,float y)
         {
             bool host = lan.IsHost, done = lan.Phase == LanPhase.Finished;
-            Text(new Rect(x+16,y+6,340,48),done ? "Results · "+ModeNames[(int)lan.Mode] : ModeNames[(int)lan.Mode],23,Mint,true,TextAnchor.MiddleLeft);
-            if (Button(new Rect(x+400,y+6,164,48),host ? "End room" : "Leave room"))
+            bool lobby = lan.Connected && lan.Phase == LanPhase.Lobby;
+            Text(new Rect(x+16,y+6,done ? 385 : 215,48),done ? "Results · "+ModeNames[(int)lan.Mode] :
+                ModeNames[(int)lan.Mode],21,Mint,true,TextAnchor.MiddleLeft);
+            if (lobby && lan.Mode == LanMode.Reactor && Button(new Rect(x+236,y+6,89,48),"Teams"))
+            { page = NetworkPage.Teams; return; }
+            if (lobby && host && Button(new Rect(x+331,y+6,108,48),Now < copiedUntil ? "Copied" : "Copy invite"))
+            {
+                GUIUtility.systemCopyBuffer = $"Pulse Arena · {lan.Name} · {localIp} · {lan.RoomCode}";
+                copiedUntil = Now+2;
+            }
+            if (Button(new Rect(x+445,y+6,119,48),host ? "End room" : "Leave room"))
             {
                 CloseLan();
                 page = NetworkPage.Landing;
@@ -355,27 +437,40 @@ namespace PulseArena
             }
             if (!lan.Connected)
             {
-                Text(new Rect(x+16,y+75,548,120),lan.Status+"\n"+networkHint,19,Soft);
-                if (lan.CanReconnect && Button(new Rect(x+120,y+222,340,54),$"Rejoin · {lan.RetrySeconds}s",true))
-                    OpenRoom(false,true);
+                string identity = lan.Self == 0 ? remoteIp : $"{lan.Name} · P{lan.Self} · {lan.Score(lan.Self)} pts";
+                Text(new Rect(x+16,y+64,548,43),identity,18,Gold,true);
+                Text(new Rect(x+16,y+111,548,104),lan.Status+"\n"+(networkHint.Length > 0 ? networkHint :
+                    lan.CanReconnect ? "Check Wi-Fi. Rejoin and place again to restore play." :
+                    lan.Connecting ? "Waiting for the host…" : "Ask the host for a new invite."),17,Soft);
+                if (lan.CanReconnect)
+                {
+                    if (Button(new Rect(x+120,y+222,340,54),$"Rejoin · {lan.RetrySeconds}s",true))
+                        OpenRoom(false,true);
+                }
+                else if (!host && !lan.Connecting && Button(new Rect(x+120,y+222,340,54),"Join another room",true))
+                { CloseLan(); page = NetworkPage.Join; }
                 return;
             }
             string address = host ? $"{localIp}    /    Code {lan.RoomCode}" :
                 $"P{lan.Self}    /    Last update {lan.UpdateAgeMs} ms ago";
-            if (lan.Shared) address += $"    /    Ref {lan.AlignmentRevision}";
+            address = $"{lan.Name} · {lan.Count}/{lan.Limit}   /   "+address;
+            if (done) address = $"Round {lan.Round}   /   Room scores only · No solo rewards";
+            else if (lan.Shared) address += $"    /    Ref {lan.AlignmentRevision}";
             Text(new Rect(x+16,y+56,548,32),address,17,Gold,true);
             for (int i=1;i<=4;i++)
             {
                 string label = !lan.Occupied(i) ? "Empty" : !lan.Online(i) ? "Offline" :
                     done ? "Finished" : lan.Ready(i) ? "Placed · Ready" : lan.Placed(i) ? "Placed · Waiting" : "Needs placement";
                 if (lan.Shared && lan.Placed(i)) label += $" {lan.Quality(i)}%";
-                if (lan.Mode == LanMode.Duel && i>2) continue;
+                if (i > lan.Limit) continue;
                 string age = host && i > 1 && lan.Online(i) ? $"    {lan.PeerAgeMs(i)} ms ago" : "";
                 string who = $"P{i}" + (i == 1 ? " Host" : "") + (lan.Self == i ? " · You" : "");
+                if (lan.Team(i) != Squad.None) who += " · "+lan.Team(i);
                 Chip(new Rect(x+16,y+90+29*(i-1),548,27),
-                    $"{who}      {label}      {lan.Score(i)} pts{age}",i == lan.Self ? Mint : Soft);
+                    $"{who}   /   {label}   /   {lan.Score(i)} pts{age}",i == lan.Self ? Mint : Soft);
             }
             string tip = done ? MatchSummary() :
+                Now < copiedUntil ? "Invite copied. Only share the code with trusted players." :
                 networkHint.Length != 0 ? networkHint :
                 lan.Shared && placed && !lan.Ready(lan.Self) ? $"Marker fit {frame.Quality}% in {scanDuration:0.0}s. Confirm the same sheet, then tap Ready." :
                 lan.Shared && placed && lan.Frozen ? "Clock paused. Waiting for players to realign and tap Ready." :
@@ -389,7 +484,10 @@ namespace PulseArena
             { MarkerMoved(); return; }
             if (done)
             {
-                if (host && Button(new Rect(x+16,y+271,548,51),"Rematch",true) && lan.Rematch()) FindRooms(true);
+                if (host && Button(new Rect(x+16,y+271,268,51),"Rematch",true) && lan.Rematch()) FindRooms(true);
+                if (!host) Chip(new Rect(x+16,y+271,268,51),"Host can start a rematch",Soft);
+                if (Button(new Rect(x+296,y+271,268,51),host ? "End room & home" : "Leave & home"))
+                { CloseLan(); lanFromHome = false; ReturnToHome(); }
                 return;
             }
             if (Button(new Rect(x+16,y+271,306,51),placed ? "Pause" : "I’m 18+ · Scan table",!placed,!room.IsTooHot))

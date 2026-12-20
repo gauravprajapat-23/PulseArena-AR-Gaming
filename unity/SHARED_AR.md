@@ -1,13 +1,15 @@
 # Shared tabletop play
 
-Choose **Modes → LAN rooms → Create room**. Pick a mode before opening the room. All players need the same PA2 version on a trusted private network. Follow the [private room instructions](LAN.md) for discovery, manual entry and reconnect. The marker modes use a single physical table.
+Choose **Play Together → Create room**. Pick a mode before opening the room. All players need the same PA3 version on a trusted private network. Follow the [private room instructions](LAN.md) for discovery, manual entry and reconnect. The marker modes use a single physical table.
 
 | Mode | Players | Goal |
 | --- | ---: | --- |
 | Pulse Duel | 2 | Tag virtual gates for 90 seconds. High score wins. Equal scores draw. |
 | Arena Circuit | 2–4 | Clear triangle, square and hexagon sequences in three 30-second rounds. Points carry over. Each transition invalidates the previous target. |
-| Team Reactor | 2–4 | Tag four drones per wave for five waves within 90 seconds. Each drone left for three seconds costs 10 of 100 integrity and a new drone appears. Clear 20 drones before time or integrity runs out. |
+| Team Reactor | 2–4 | Tag four drones per wave for five waves within 90 seconds. An unblocked drone attack after three seconds costs 10 of 100 integrity and a new drone appears. Clear 20 drones before time or integrity runs out. |
 | LAN Sprint | 2–4 | Keep the original 60-second race with independent table placements. No print required. |
+
+In Team Reactor, open **Teams** before tapping Ready to choose Sun or Tide. Switching may swap two unready players to keep the squads balanced. Both squads protect one reactor. The host can use **Auto balance** when all players are connected and nobody is ready. Each wave has one shared **Guard** charge. The first accepted use blocks the next impact in that wave.
 
 ## Prepare the table
 

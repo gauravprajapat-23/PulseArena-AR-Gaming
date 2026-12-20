@@ -1,6 +1,6 @@
 # Drone Defense and Core Guardian
 
-Choose **Modes** at the top of the Unity home screen. Select a mode, confirm safety, scan the tabletop and press **Place**. Stay seated or standing in a clear private space. Turn the phone gently, tap the virtual target or aim with the reticle and press **Fire**. Pause before repositioning. A tracking interruption freezes the simulation and requires another placement.
+Choose **Play Solo** from Home. Select a mode, confirm safety, scan the tabletop and press **Place**. Stay seated or standing in a clear private space. Turn the phone gently, tap the virtual target or aim with the reticle and press **Fire**. Pause before repositioning. A tracking interruption freezes the simulation and requires another placement.
 
 ## First match
 

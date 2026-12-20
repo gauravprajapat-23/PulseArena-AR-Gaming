@@ -1,5 +1,5 @@
 # Pulse Arena AR — Development Tracker
-**Version 1.6 · 19 December 2026 · AR-P05 host verification complete · G1, G2 and G3 open**
+**Version 1.7 · 20 December 2026 · AR-P06 host verification complete · G1–G4 open**
 
 ## Execution rules
 - Attach evidence before closing a task. Use [verification gates](docs/qa/GATES.md) and the [run template](docs/qa/RECORD.md).
@@ -9,8 +9,8 @@
 - Keep CI, deployment, store publishing and paid services disabled until explicitly approved.
 
 ## Summary
-- Tasks: 79 across 11 phases. 5 verified, 30 host verified, 7 implemented awaiting verification, 2 blocked, 33 not started and 2 deferred.
-- All eight [AR-P02](docs/qa/evidence/AR-P02.md), seven [AR-P03](docs/qa/evidence/AR-P03.md), eight [AR-P04](docs/qa/evidence/AR-P04.md) and seven [AR-P05](docs/qa/evidence/AR-P05.md) tasks have host evidence. The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
+- Tasks: 79 across 11 phases. 5 verified, 39 host verified, 7 implemented awaiting verification, 2 blocked, 24 not started and 2 deferred.
+- All eight [AR-P02](docs/qa/evidence/AR-P02.md), seven [AR-P03](docs/qa/evidence/AR-P03.md), eight [AR-P04](docs/qa/evidence/AR-P04.md), seven [AR-P05](docs/qa/evidence/AR-P05.md) and nine [AR-P06](docs/qa/evidence/AR-P06.md) tasks have host evidence. The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
 
 | Phase | Name | Tasks | Status |
 |---|---|---:|---|
@@ -20,7 +20,7 @@
 | AR-P03 | Drone survival and boss encounters | 7 | HOST VERIFIED |
 | AR-P04 | LAN and private rooms | 8 | HOST VERIFIED |
 | AR-P05 | Shared AR and local multiplayer modes | 7 | HOST VERIFIED |
-| AR-P06 | UI/UX and content production | 9 | NOT STARTED |
+| AR-P06 | UI/UX and content production | 9 | HOST VERIFIED |
 | AR-P07 | Progression and offline persistence | 6 | NOT STARTED |
 | AR-P08 | Commercial monetization and optional online planning | 7 | NOT STARTED |
 | AR-P09 | Safety, security and device QA | 8 | NOT STARTED |
@@ -97,15 +97,15 @@
 ## AR-P06 — UI/UX and content production
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
 |---|---|---|---|---|
-| AR-P06-01 | Create original design system and 30-screen prototype | AR-P00-01 | UI-01–30 designed, linked flows and accessible tokens reviewed | NOT STARTED |
-| AR-P06-02 | Implement launch, guest and capability screens | AR-P01-09, AR-P06-01 | UI-01–06 tested including denial and unavailable device | NOT STARTED |
-| AR-P06-03 | Home, mode and briefing navigation | AR-P06-02 | UI-07–09 routes function with offline state | NOT STARTED |
-| AR-P06-04 | Implement calibration, tutorial and gameplay HUDs | AR-P03-07, AR-P06-01 | UI-10–14,21–23 checked on reference resolutions | NOT STARTED |
-| AR-P06-05 | Implement room, lobby and team screens | AR-P05-07, AR-P06-01 | UI-15–20,24 support errors and recovery | NOT STARTED |
-| AR-P06-06 | Implement results, progress and inventory views | AR-P02-07, AR-P06-01 | UI-25–27 show actual state, no placeholders | NOT STARTED |
-| AR-P06-07 | Settings/help/privacy and store views | AR-P06-01 | UI-28–30 native settings, reset confirmation and unavailable store state | NOT STARTED |
-| AR-P06-08 | Produce original cosmetics and sound assets | AR-P06-01 | 12 skins, 8 trails, 6 emblems, original/ licensed audio recorded | NOT STARTED |
-| AR-P06-09 | Responsive UI and accessibility audit | AR-P06-03, AR-P06-04, AR-P06-05, AR-P06-06, AR-P06-07 | All 30 screens fit, predictable navigation, safe insets and contrast | NOT STARTED |
+| AR-P06-01 | Create original design system and 30-screen prototype | AR-P00-01 | [Evidence](docs/qa/evidence/AR-P06.md) · UI-01–30 designed, linked flows and accessible tokens reviewed | HOST VERIFIED |
+| AR-P06-02 | Implement launch, guest and capability screens | AR-P01-09, AR-P06-01 | [Evidence](docs/qa/evidence/AR-P06.md) · UI-01–06 tested including denial and unavailable device | HOST VERIFIED |
+| AR-P06-03 | Home, mode and briefing navigation | AR-P06-02 | [Evidence](docs/qa/evidence/AR-P06.md) · UI-07–09 routes function with offline state | HOST VERIFIED |
+| AR-P06-04 | Implement calibration, tutorial and gameplay HUDs | AR-P03-07, AR-P06-01 | [Evidence](docs/qa/evidence/AR-P06.md) · UI-10–14,21–23 checked on reference resolutions | HOST VERIFIED |
+| AR-P06-05 | Implement room, lobby and team screens | AR-P05-07, AR-P06-01 | [Evidence](docs/qa/evidence/AR-P06.md) · UI-15–20,24 support errors and recovery | HOST VERIFIED |
+| AR-P06-06 | Implement results, progress and inventory views | AR-P02-07, AR-P06-01 | [Evidence](docs/qa/evidence/AR-P06.md) · UI-25–27 show actual state, no placeholders | HOST VERIFIED |
+| AR-P06-07 | Settings/help/privacy and store views | AR-P06-01 | [Evidence](docs/qa/evidence/AR-P06.md) · UI-28–30 native settings, reset confirmation and unavailable store state | HOST VERIFIED |
+| AR-P06-08 | Produce original cosmetics and sound assets | AR-P06-01 | [Evidence](docs/qa/evidence/AR-P06.md) · 12 skins, 8 trails, 6 emblems, original/ licensed audio recorded | HOST VERIFIED |
+| AR-P06-09 | Responsive UI and accessibility audit | AR-P06-03, AR-P06-04, AR-P06-05, AR-P06-06, AR-P06-07 | [Evidence](docs/qa/evidence/AR-P06.md) · All 30 screens fit, predictable navigation, safe insets and contrast | HOST VERIFIED |
 
 ## AR-P07 — Progression and offline persistence
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
@@ -156,7 +156,7 @@
 | G1 | [Physical AR prototype validation](docs/qa/evidence/G1.md) requires Android hardware | BLOCKED |
 | G2 | [Three solo modes passed host checks](docs/qa/evidence/AR-P03.md). Physical acceptance and performance pending | IN PROGRESS |
 | G3 | [LAN](docs/qa/evidence/AR-P04.md) and [shared-mode host runs](docs/qa/evidence/AR-P05.md) recorded. Physical calibration, drift and network checks pending | IN PROGRESS |
-| G4 | UI, original content, progression and local persistence | NOT STARTED |
+| G4 | [UI and content checks](docs/qa/evidence/AR-P06.md) passed on host. Progression, recovery and physical checks remain | IN PROGRESS |
 | G5 | Release candidate acceptance | NOT STARTED |
 
 ## Evidence log
@@ -169,9 +169,12 @@
 | 19 December 2026 | AR-P03-01 through AR-P03-07 | Linux, simulated AR, local files, IP sockets denied for C# | 74 C#, 11 Python and 15 browser tests passed | [Solo evidence](docs/qa/evidence/AR-P03.md) |
 | 19 December 2026 | AR-P04-01 through AR-P04-08 | Linux, loopback TCP and UDP, simulated delay and XR | 115 C#, 11 Python and 15 JavaScript tests passed | [LAN evidence](docs/qa/evidence/AR-P04.md) |
 | 19 December 2026 | AR-P05-01 through AR-P05-07 | Linux, synthetic marker observations, TCP loopback and simulated networks | 145 C#, 11 Python and 15 JavaScript tests passed. G3 remains open | [Shared AR evidence](docs/qa/evidence/AR-P05.md) |
+| 20 December 2026 | AR-P06-01 through AR-P06-09 | Linux, simulated Unity, loopback sockets and Chromium | 170 C#, 11 Python, 15 JavaScript and 120 browser layouts passed. G4 remains open | [Interface evidence](docs/qa/evidence/AR-P06.md) |
 
 ## Outstanding validation
 
 The Unity import, Android build and physical tests remain pending. G1 requires the live AR trial. G2 requires all three solo modes in airplane mode, including native controls, graphics and audio, pause and recovery, local save integrity across force-close and a measured ten-minute run. Use the [G2 checklist](docs/qa/evidence/AR-P03.md) and keep the gates open until device evidence exists.
 
 G3 requires the [physical network and alignment matrix](docs/qa/evidence/AR-P05.md). Retest three-player Circuit and Reactor under packet loss. [Shared play](unity/SHARED_AR.md) uses a common printed reference. [LAN Sprint](unity/LAN.md) retains independent placements.
+
+G4 requires the [native screen and content checks](docs/qa/evidence/AR-P06.md) on hardware and AR-P07 persistence, unlock and recovery evidence.

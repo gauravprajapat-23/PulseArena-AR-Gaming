@@ -1,12 +1,16 @@
 # Pulse Arena AR
 
-Choose **Modes** on the Unity opening screen. **Guided defense** teaches the first wave on the actual game board. [Drone Defense and Core Guardian](unity/DEFENSE.md) add five waves and a three-phase boss to the tabletop arena.
+Open [the 30-screen prototype](prototype/interface/index.html) locally with its adjacent CSS and JavaScript. Use the selector to jump to a screen, or follow **Play as guest** through a simulated match. The prototype runs offline without a camera. See the [interface test report](docs/qa/evidence/AR-P06.md).
+
+In Unity choose **Play as Guest**, set up a local profile, then choose camera access or **Screen practice**. Confirm the safety checklist. Home offers **Play Solo**, **Play Together**, saved progress, [equipment](unity/CONTENT.md), settings and help. From practice, choose **Set up AR** to enable the AR modes.
+
+Choose **Play Solo** for the mode list. **Guided defense** teaches the first wave on the actual game board. [Drone Defense and Core Guardian](unity/DEFENSE.md) add five waves and a three-phase boss to the tabletop arena.
 
 **Target Lab** is a 60-second tabletop AR game for one player. Point a supported Android phone at a textured table, place the arena, then turn your phone to line up a floating crystal with the reticle. Tap **Pulse** to tag it. Each hit shifts the next target to a different position around the same real-world spot.
 
 The [native Android project](unity/README.md) uses Unity, AR Foundation and ARCore. It supports aiming with the phone and directly tapping the prism. The [WebXR experiment](prototype/target-lab/) is also available for a browser trial. Both use original geometry.
 
-**Modes → LAN rooms** offers [Pulse Duel, Arena Circuit and Team Reactor](unity/SHARED_AR.md) on a shared table using an [A4 marker](unity/SharedMarker.svg). [LAN Sprint](unity/LAN.md) keeps separate placements. Use trusted private Wi-Fi. [Host verification](docs/qa/evidence/AR-P05.md) covers synthetic tracking and local sockets. Handset validation remains pending.
+**Play Together** requires PA3 on all phones and offers [Pulse Duel, Arena Circuit and Team Reactor](unity/SHARED_AR.md) on a shared table using an [A4 marker](unity/SharedMarker.svg). [LAN Sprint](unity/LAN.md) keeps separate placements. Use trusted private Wi-Fi. [Host verification](docs/qa/evidence/AR-P05.md) covers synthetic tracking and local sockets. Handset validation remains pending.
 
 ## Build and test native Target Lab
 
@@ -18,7 +22,7 @@ The [native Android project](unity/README.md) uses Unity, AR Foundation and ARCo
 
 The game measures room on the detected table and scales the eight target positions to fit. Use **High contrast** or **Reduced motion** before starting or while paused. A lock changes the reticle shape and displays a text cue. Pausing freezes the clock and requires a fresh placement.
 
-After a full minute, review accuracy, best streak, score and local rewards. **Play again** starts a new course. **Repeat same course** keeps the target order and resets the score, energy and clock. You can also select **Repeat course** on the opening screen after a restart. The new placement determines the physical scale.
+After a full minute, review accuracy, best streak, score and local rewards. **Play again** starts a new course. **Repeat same course** keeps the target order and resets the score, energy and clock. You can also select **Repeat course** in the Target Lab briefing after a restart. The new placement determines the physical scale.
 
 The [Target Lab](docs/qa/evidence/AR-P02.md) and [defense and Guardian](docs/qa/evidence/AR-P03.md) host suites passed. The [G1 trial](docs/qa/evidence/G1.md), Unity import, Android APK and physical airplane-mode run remain pending.
 

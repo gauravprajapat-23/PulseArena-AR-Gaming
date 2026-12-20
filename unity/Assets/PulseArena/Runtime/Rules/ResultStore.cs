@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -71,6 +72,95 @@ namespace PulseArena
                 return Encode(sequence, result) == text ? result : null;
             }
             catch (ArgumentException) { return null; }
+        }
+
+        // Only the three private solo directories belong to this profile.
+        static readonly string[] SoloFolders = { "target-lab", "defense", "guardian" };
+
+        internal sealed class Progress
+        {
+            public long Matches, Xp, Credits, Hits, Attempts, Labs, Waves, Guardians;
+            public int Level = 1;
+            public long LevelXp, Goal = 250;
+            public bool Incomplete;
+        }
+
+        static IEnumerable<string> OwnedFiles(string root, string folder, bool includeTemporary)
+        {
+            if (string.IsNullOrWhiteSpace(root) || !Path.IsPathRooted(root))
+                throw new InvalidDataException("Missing profile storage.");
+            string path = Path.Combine(root,folder);
+            FileAttributes flags;
+            try { flags = File.GetAttributes(path); }
+            catch (DirectoryNotFoundException) { yield break; }
+            catch (FileNotFoundException) { yield break; }
+            if ((flags & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
+                throw new InvalidDataException("Unsafe result directory.");
+            foreach (string file in Directory.EnumerateFiles(path))
+            {
+                string name = Path.GetFileName(file);
+                if (name.EndsWith(".lab",StringComparison.Ordinal) && name.Length >= 25 && Sequence(file) > 0)
+                {
+                    string id = name.Substring(20,name.Length-24);
+                    try { MatchReceipt.ValidateId(id); }
+                    catch (ArgumentException) { continue; }
+                    if (Name(Sequence(file),id) != name) continue;
+                }
+                else if (!includeTemporary || !name.EndsWith(".tmp",StringComparison.Ordinal) ||
+                    !Guid.TryParseExact(Path.GetFileNameWithoutExtension(name),"N",out _)) continue;
+                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("Linked result file.");
+                yield return file;
+            }
+        }
+
+        // Calculated once when the view opens. No balance writes or claim side effects.
+        internal static Progress Summarize(string root)
+        {
+            lock (Gate)
+            {
+                var p = new Progress();
+                var ids = new HashSet<string>(StringComparer.Ordinal);
+                for (int i=0;i<SoloFolders.Length;i++)
+                {
+                    foreach (string file in OwnedFiles(root,SoloFolders[i],false))
+                    {
+                        var r = Read(file);
+                        if (r == null || (int)r.Mode != i || !ids.Add(r.MatchId))
+                        {
+                            p.Incomplete = true;
+                            continue;
+                        }
+                        p.Matches++;
+                        p.Xp += r.Xp;
+                        p.Credits += r.Credits;
+                        p.Hits += r.Hits;
+                        p.Attempts += r.Attempts;
+                        if (r.Mode == SoloMode.TargetLab) p.Labs++;
+                        if (r.Mode == SoloMode.DroneDefense) p.Waves += r.ClearedStages;
+                        if (r.Mode == SoloMode.Guardian && r.Result == Outcome.Cleared) p.Guardians++;
+                    }
+                }
+                p.LevelXp = p.Xp;
+                while (p.Level < 20 && p.LevelXp >= p.Goal)
+                {
+                    p.LevelXp -= p.Goal;
+                    p.Level++;
+                    p.Goal += 100;
+                }
+                return p;
+            }
+        }
+
+        internal static void ClearSoloHistory(string root)
+        {
+            lock (Gate)
+            {
+                // Validate all paths before removing anything. Keep unrelated files intact.
+                var files = new List<string>();
+                foreach (string folder in SoloFolders) files.AddRange(OwnedFiles(root,folder,true));
+                foreach (string file in files) File.Delete(file);
+            }
         }
 
         public MatchReceipt Latest()

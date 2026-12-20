@@ -133,7 +133,7 @@ namespace PulseArena
             var slot = sprintLayout.Slot(visibleTarget-1);
             if (!lan.Shared)
             {
-                art.Present(room.Anchor,slot,elapsed,reducedMotion);
+                art.Present(room.Anchor,slot,elapsed,StillEffects);
                 return;
             }
             var a = room.Anchor;
@@ -141,13 +141,13 @@ namespace PulseArena
             var target = a.TransformPoint(localCourse[(visibleTarget-1)%localCourse.Length]);
             var origin = a.TransformPoint(localO);
             var heading = Vector3.ProjectOnPlane(a.TransformPoint(localF)-origin,Vector3.up);
-            art.PresentShared(lan.Mode,target,origin,elapsed,reducedMotion,lan.Stage,lan.Integrity,heading);
+            art.PresentShared(lan.Mode,target,origin,elapsed,StillEffects,lan.Stage,lan.Integrity,heading);
         }
 
         string MatchSummary()
         {
             if (lan.Mode == LanMode.Reactor)
-                return (lan.Won ? "Reactor saved" : "Defense failed") + $" · {lan.Integrity}% integrity";
+                return (lan.Won ? "Reactor saved" : "Defense failed") + $" · {lan.Integrity}% integrity · {lan.Blocks} blocked";
             int best = -1, winner = 0;
             for (int i=1;i<=4;i++)
             {

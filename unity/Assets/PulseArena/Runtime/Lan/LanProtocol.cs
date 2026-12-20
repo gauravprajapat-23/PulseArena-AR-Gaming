@@ -6,12 +6,13 @@ using System.Text;
 namespace PulseArena
 {
     public enum LanMode { Sprint, Duel, Circuit, Reactor }
+    public enum Squad { None, Sun, Tide }
     public enum LanPhase { Lobby, Playing, Finished, Closed }
 
     // Strict, fixed-width roster. No user text, poses, biometrics or camera buffers.
     internal static class LanProtocol
     {
-        public const string ProtocolVersion = "PA2";
+        public const string ProtocolVersion = "PA3";
         public static string Secret()
         {
             byte[] bytes = new byte[16];
@@ -71,7 +72,7 @@ namespace PulseArena
             return fields;
         }
 
-        public const int SnapshotValues = 21;
+        public const int SnapshotValues = 29;
         public static int DurationFor(LanMode mode) => mode == LanMode.Sprint ? LanRoom.Duration : 90000;
         public static int StageFor(LanMode mode,int time,int hits)
         {
@@ -80,8 +81,8 @@ namespace PulseArena
             return 1;
         }
 
-        // PA2 S session revision round phase milliseconds objective [state score] x 4
-        //       mode alignmentRevision integrity recalibrating [confidence] x 4
+        // PA3 S session revision round phase milliseconds objective [state score] x 4
+        //       mode alignmentRevision integrity recalibrating [confidence] x 4 limit roomName [squad] x 4 guardState blocks
         public static bool Decode(string[] f, int[] values)
         {
             if (f == null || f.Length != SnapshotValues+3 || f[1] != "S" || !Hex(f[2]) ||
@@ -97,6 +98,9 @@ namespace PulseArena
                 (mode != LanMode.Reactor && integrity != 100) ||
                 (values[16] == 1 && (phase != LanPhase.Playing || mode == LanMode.Sprint))) return false;
 
+            int limit = values[21], balance = 0;
+            if (limit < 2 || limit > 4 || (mode == LanMode.Duel && limit != 2) ||
+                values[22] >= LanRoom.NameCount) return false;
             int hits = 0, members = 0;
             for (int i=0;i<4;i++)
             {
@@ -104,23 +108,36 @@ namespace PulseArena
                 int state = values[5+2*i], score = values[6+2*i], quality = values[17+i];
                 if (state > 4 || (phase == LanPhase.Finished && state > 2) ||
                     (i == 0 && state < 2) || (state == 0 && score != 0) ||
-                    (mode == LanMode.Duel && i >= 2 && state != 0) ||
+                    (i >= limit && state != 0) ||
                     score > duration/400*100 || score % 100 != 0) return false;
                 if (mode != LanMode.Sprint && state >= 3)
                 {
                     if (quality < LanRoom.MinimumQuality || quality > 100) return false;
                 }
                 else if (quality != 0) return false;
+                int squad = values[23+i];
+                if (mode == LanMode.Reactor && state > 0)
+                {
+                    if (squad != (int)Squad.Sun && squad != (int)Squad.Tide) return false;
+                    balance += squad == (int)Squad.Sun ? 1 : -1;
+                }
+                else if (squad != 0) return false;
                 if (state > 0) members++;
                 hits += score/100;
             }
+            if (Math.Abs(balance) > 1) return false;
             if (phase == LanPhase.Lobby && (hits != 0 || time != duration || integrity != 100)) return false;
             if (phase != LanPhase.Lobby && members < 2) return false;
             bool reactor = mode == LanMode.Reactor;
             if (reactor && (hits > 20 || (hits == 20 && integrity == 0))) return false;
             bool finished = time == 0 || (reactor && (integrity == 0 || hits == 20));
             if (finished != (phase == LanPhase.Finished)) return false;
-            int skipped = mode == LanMode.Circuit ? StageFor(mode,time,hits)-1 : (100-integrity)/10;
+            int guard = values[27], blocks = values[28];
+            int stage = StageFor(mode,time,hits);
+            if (guard > 2 || blocks > stage || (guard == 2 && blocks == 0) ||
+                (guard != 2 && blocks == stage) ||
+                ((!reactor || phase == LanPhase.Lobby) && (guard != 0 || blocks != 0))) return false;
+            int skipped = mode == LanMode.Circuit ? stage-1 : (100-integrity)/10+blocks;
             return values[4] == 1 + hits + skipped;
         }
     }

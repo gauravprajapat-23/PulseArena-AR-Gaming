@@ -6,12 +6,12 @@ namespace PulseArena
     // Direct coordinates allow a tap on the rendered gem, even on asymmetric camera frusta.
     public sealed partial class TargetLab
     {
-        static readonly Color Navy = new Color(.028f, .061f, .107f, 1);
-        Color Panel => highContrast ? Color.black : new Color(.066f, .126f, .19f, .97f);
-        static readonly Color Tile = new Color(.11f, .20f, .29f);
-        static readonly Color Mint = new Color(.36f, .97f, .81f);
-        Color Soft => highContrast ? Color.white : new Color(.76f, .84f, .91f);
-        static readonly Color Gold = new Color(1, .75f, .35f);
+        static readonly Color Navy = new Color(.063f,.082f,.125f,1);
+        Color Panel => highContrast ? Color.black : new Color(.114f,.145f,.204f,.99f);
+        static readonly Color Tile = new Color(.136f,.185f,.255f);
+        static readonly Color Mint = new Color(.275f,.878f,.816f);
+        Color Soft => highContrast ? Color.white : new Color(.74f,.79f,.86f);
+        static readonly Color Gold = new Color(1,.722f,.369f);
         GUIStyle textStyle;
         long pressedId = -1;
         float width, height;
@@ -36,6 +36,7 @@ namespace PulseArena
                         wordWrap = true, padding = new RectOffset(), richText = false,
                         clipping = TextClipping.Clip
                     };
+                if (shell != Shell.None) { DrawShell(); return; }
                 if (panel == MenuPanel.Lan) { DrawLan(); return; }
                 if (screen == ScreenState.Scanning || screen == ScreenState.Active)
                 {
@@ -72,7 +73,9 @@ namespace PulseArena
 
         bool Button(Rect rect, string title, bool primary = false, bool available = true)
         {
-            Fill(rect, primary && available ? Mint : Tile);
+            Rounded(rect,primary && available ? Mint : available ? Tile : Navy);
+            if (!primary && available)
+                Rounded(rect,highContrast ? Color.white : Edge,1.5f);
             Text(rect, title, 17, !available ? Soft : primary ? Navy : Color.white, true);
             bool previous = GUI.enabled;
             GUI.enabled = previous && available;
@@ -105,6 +108,7 @@ namespace PulseArena
             if (panel != MenuPanel.None) { SelectPanel(x,y); return; }
             if (screen == ScreenState.Briefing && Button(new Rect(x+285,y+10,110,48),"Modes"))
             {
+                modesFromHome = false;
                 panel = MenuPanel.Modes;
                 return;
             }
@@ -114,8 +118,15 @@ namespace PulseArena
                 panel = MenuPanel.Options;
                 return;
             }
+            if (screen == ScreenState.Briefing &&
+                Button(new Rect(x+26,y+10,245,48), "Gear · "+CosmeticCatalog.Names[0][equipped[0]]))
+            {
+                OpenShell(Shell.Equipment);
+                return;
+            }
             if (Defending && screen != ScreenState.Failure) { DefenseMenu(x,y); return; }
-            Text(new Rect(x+26,y+16,250,24), "PULSE ARENA   /   ROOM AR", 14, Mint, true, TextAnchor.MiddleLeft);
+            if (screen != ScreenState.Briefing)
+                Text(new Rect(x+26,y+16,250,24), "PULSE ARENA   /   ROOM AR", 14, Mint, true, TextAnchor.MiddleLeft);
             string title, detail, action, secondary;
             bool settings = false;
             switch (screen)
@@ -126,7 +137,7 @@ namespace PulseArena
                     if (historyWarning) detail += "\nSome local results could not be read.";
                     else if (latest != null) detail = "Stay in one spot in a clear, private space. Scan a table with the camera, then tap the prism.";
                     action = "I’m 18+ and ready";
-                    secondary = "Exit";
+                    secondary = "Home";
                     break;
                 case ScreenState.Paused:
                     title = "Round paused";
@@ -150,12 +161,12 @@ namespace PulseArena
                         room.NeedsInstall ? "AR service update" : "Setup paused";
                     detail = message;
                     action = "Retry";
-                    secondary = "Exit";
+                    secondary = "Home";
                     settings = room.NeedsSettings;
                     break;
             }
             if (room.IsTooHot) detail = "Let your phone cool down before starting another AR session.";
-            Text(new Rect(x+26,y+42,504,50), title, 34, Color.white, true, TextAnchor.MiddleLeft);
+            Text(new Rect(x+26,y+58,504,32), title, 26, Color.white, true, TextAnchor.MiddleLeft);
             bool offerRepeat = screen == ScreenState.Briefing && latest != null && !historyWarning && !room.IsTooHot;
             Text(new Rect(x+26,y+90,504,offerRepeat ? 48 : 96), detail, 17, Soft, false, TextAnchor.MiddleLeft);
             if (offerRepeat)
@@ -188,9 +199,8 @@ namespace PulseArena
                 BeginScan();
             if (Button(new Rect(x+362,y+250,168,50), secondary))
             {
-                bool quit = screen == ScreenState.Briefing || screen == ScreenState.Failure;
-                Leave();
-                if (quit) Application.Quit();
+                if (secondary == "Home") ReturnToHome();
+                else Leave();
             }
         }
 
@@ -291,6 +301,8 @@ namespace PulseArena
                 Fill(horizontal,color);
                 Fill(vertical,color);
             }
+            if (screen == ScreenState.Active || (panel == MenuPanel.Lan && !scanning))
+                DrawCosmeticReticle(cross,onTarget);
             Fill(new Rect(cross.x-3,cross.y-3,6,6),Navy);
             Fill(new Rect(cross.x-2,cross.y-2,4,4),color);
         }

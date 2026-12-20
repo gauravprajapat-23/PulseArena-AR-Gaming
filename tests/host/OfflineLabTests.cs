@@ -12,7 +12,7 @@ namespace PulseArena.Tests
     // Exercise the shipped controller, HUD, room provider, rules and disk store together.
     // Frames and button events are synthetic. This does not qualify as an Android run.
     [NonParallelizable]
-    public sealed class OfflineLabTests
+    public sealed partial class OfflineLabTests
     {
         string root;
         string Results => Path.Combine(root, "target-lab");
@@ -26,7 +26,7 @@ namespace PulseArena.Tests
         {
             root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).FullName;
             Application.persistentDataPath = root;
-            PlayerPrefs.Values.Clear();
+            PlayerPrefs.DeleteAll();
             HostScene.Aim = null;
             Input.Held = false;
             AudioSource.Played.Clear();
@@ -46,7 +46,7 @@ namespace PulseArena.Tests
         {
             room.StopRoom();
             SceneObject.Scene.Clear();
-            PlayerPrefs.Values.Clear();
+            PlayerPrefs.DeleteAll();
             Directory.Delete(root, true);
         }
 
@@ -57,7 +57,7 @@ namespace PulseArena.Tests
             return component;
         }
 
-        void Open()
+        void Open(bool briefing = true)
         {
             SceneObject.Scene.Clear();
             ARSession.state = ARSessionState.Ready;
@@ -74,11 +74,34 @@ namespace PulseArena.Tests
             HostScene.Invoke(game, "Awake");
             room = (RoomProvider)SceneObject.Scene[typeof(RoomProvider)];
             Draw();
+            if (!briefing) return;
+            Advance(4);
+            if (GUI.Labels.ContainsKey("Play as Guest")) Onboard();
+            Tap("Play Solo");
+            Tap("Target Lab");
+        }
+
+        void Onboard()
+        {
+            Tap("Play as Guest");
+            Tap("I’m 18 or older");
+            Tap("Save guest");
+            Tap("Allow camera");
+            Tap("Continue");
+            Tap("Space is clear");
+            Tap("Enter arena");
+        }
+
+        void ReturnHome()
+        {
+            HostScene.Invoke(game,"ReturnToHome");
+            Draw();
         }
 
         void Draw(EventType kind = EventType.Repaint, Vector2 at = default)
         {
             GUI.Labels.Clear();
+            GUI.Buttons.Clear();
             Event.current = new Event { type = kind, mousePosition = at };
             HostScene.Invoke(game, "OnGUI");
         }
@@ -398,7 +421,7 @@ namespace PulseArena.Tests
             Open();
             Tap("Modes");
             Tap(mode);
-            Expect($"LAST ROUND    {expected:N0} PTS");
+            Expect($"Last {expected:N0} pts");
             Assert.AreEqual(1,Directory.GetFiles(path,"*.lab").Length);
         }
 

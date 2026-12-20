@@ -1,6 +1,6 @@
 # Native Android build baseline
 
-AR-P00-03 through AR-P05 · 19 December 2026
+AR-P00-03 through AR-P06 · 20 December 2026
 
 Open this directory as a Unity project. Follow [the Android setup guide](SETUP.md) to generate the scene and build a development APK. The project includes the runtime, tests, shader, player settings, package manifest and Editor setup. The first licensed Editor run must still resolve packages, generate the lock and validate the Android build.
 
@@ -16,14 +16,14 @@ Open this directory as a Unity project. Follow [the Android setup guide](SETUP.m
 ## How the game uses a real room
 
 1. [Android setup](Assets/Editor/AndroidSetup.cs) creates a mobile XR Origin, AR session, tracked camera, rendering pipeline, horizontal plane detection, raycasts and anchor management. A [Gradle manifest check](Assets/Editor/GeneratedManifestCheck.cs) runs after the ARCore package configures Android.
-2. [Target Lab](Assets/PulseArena/Runtime/TargetLab.cs) starts on a safety screen. [RoomProvider](Assets/PulseArena/Runtime/AR/RoomProvider.cs) checks support, installation and camera permission before starting the rear camera. The [HUD](Assets/PulseArena/Runtime/LabHud.cs) provides retry, settings and exit controls.
+2. [Target Lab](Assets/PulseArena/Runtime/TargetLab.cs) opens [guest setup and Home](Assets/PulseArena/Runtime/ArenaShell.cs). Choose **Play Solo → Target Lab** after setup and safety confirmation. [RoomProvider](Assets/PulseArena/Runtime/AR/RoomProvider.cs) checks support, installation and camera permission before starting the rear camera. The [HUD](Assets/PulseArena/Runtime/LabHud.cs) provides retry, settings and exit controls.
 3. The centre ray must land inside a tracked upward plane 0.65–2.25 m away. Hold within 4 cm on the same plane for 350 ms. Placement requires at least 18 cm to the nearest tracked edge. The anchor must independently meet this threshold. The game waits for a tracked local AR anchor. A failed anchor request sends the player back to scanning.
 4. [ArenaArt](Assets/PulseArena/Runtime/ArenaArt.cs) positions a mesh and guide rings relative to the anchor. [LabRound](Assets/PulseArena/Runtime/Rules/LabRound.cs) tests camera rays against a 7.4 cm target radius. The first slot is centred. A match seed shuffles the other seven. The course keeps the full 10.5 cm guide ring within the measured radius after a 3 cm inset, capped at 30 cm. A shrinking boundary that leaves less than 1 cm of margin interrupts play. Pulse and direct taps share one target ID, energy pool and cooldown.
 5. A stale camera feed, lost tracking, anchor displacement above 15 cm, phone displacement above 45 cm from placement, a frame gap above 500 ms or severe thermal state interrupts play. Returning requires checking the area and placing again. These thresholds are prototype choices. They cannot detect hazards or measure absolute room drift.
 
 The same scene includes [Drone Defense, Guided defense and Core Guardian](DEFENSE.md). The two defense modes use their own persistent result directories. The debug three-round G1 collector remains specific to Target Lab.
 
-[LAN Sprint](LAN.md) runs in this scene under **Modes → LAN rooms**. It adds private TCP rooms, optional UDP discovery and a host-controlled score. Each participant uses a separate local anchor. The [host evidence](../docs/qa/evidence/AR-P04.md) covers loopback and simulated delays.
+[LAN Sprint](LAN.md) runs in this scene under **Play Together**. It adds private TCP rooms, optional UDP discovery and a host-controlled score. Each participant uses a separate local anchor. The [host evidence](../docs/qa/evidence/AR-P04.md) covers loopback and simulated delays.
 
 [Shared tabletop modes](SHARED_AR.md) add manual common-reference calibration, synchronized match revisions, a two-player gate duel, a three-round circuit and cooperative reactor defense. See the [AR-P05 report](../docs/qa/evidence/AR-P05.md) for simulation limits.
 

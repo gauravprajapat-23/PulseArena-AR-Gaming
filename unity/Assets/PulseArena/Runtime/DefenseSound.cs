@@ -5,31 +5,68 @@ namespace PulseArena
 {
     internal enum Cue { Hit, Guard, Alarm, Damage, Clear }
 
-    // Five short single-voice cues. No streaming, microphone, mixer asset or external sample.
+    // Five in-match cues and one equipment confirmation. All six are generated once
+    // at first use, with a short attack and a taper to silence at both boundaries.
     internal sealed class DefenseSound : IDisposable
     {
+        const int Rate = 22050;
+        const int Equip = 5;
         readonly AudioSource source;
-        readonly AudioClip[] notes = new AudioClip[5];
+        readonly AudioClip[] notes = new AudioClip[Equip+1];
+
+        static float[] Synthesize(int index)
+        {
+            var data = new float[Rate/5];
+            for (int j=0;j<data.Length;j++)
+            {
+                double t = (double)j/Rate, phase = 2*Math.PI*t;
+                double attack = Math.Min(1,t*180);
+                double envelope = attack*Math.Exp(-12*t)*(1-5*t);
+                double signal;
+                switch (index)
+                {
+                    case (int)Cue.Hit:
+                        signal = Math.Sin(phase*(990-1350*t))*.73 + Math.Sin(phase*1485)*.27;
+                        break;
+                    case (int)Cue.Guard:
+                        signal = Math.Sin(phase*440)*.65 + Math.Sin(phase*660)*.35;
+                        break;
+                    case (int)Cue.Alarm:
+                        signal = Math.Sin(phase*370)*(.65+.35*Math.Cos(phase*10));
+                        break;
+                    case (int)Cue.Damage:
+                        signal = Math.Sin(phase*(220-360*t)+.35*Math.Sin(phase*95));
+                        break;
+                    case (int)Cue.Clear:
+                        signal = Math.Sin(phase*(660+1250*t))*.6 + Math.Sin(phase*1320)*.4;
+                        break;
+                    case Equip:
+                        signal = Math.Sin(phase*587)*.65 + Math.Sin(phase*880)*.35;
+                        break;
+                    default: throw new ArgumentOutOfRangeException(nameof(index));
+                }
+                data[j] = (float)(signal*envelope);
+            }
+            return data;
+        }
 
         public DefenseSound(GameObject owner)
         {
             source = owner.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.spatialBlend = 0;
-            int[] tones = { 740, 510, 370, 170, 880 };
-            for (int i=0; i<tones.Length; i++)
+            for (int i=0;i<notes.Length;i++)
             {
-                const int rate = 22050;
-                var data = new float[rate / 5];
-                for (int j=0; j<data.Length; j++)
-                {
-                    double t = (double)j / rate;
-                    double envelope = Math.Min(1,t * 180) * Math.Exp(-23*t) * (1-5*t);
-                    data[j] = (float)(envelope * Math.Sin(2*Math.PI*tones[i]*t));
-                }
-                notes[i] = AudioClip.Create("Pulse " + (Cue)i,data.Length,1,rate,false);
+                var data = Synthesize(i);
+                string label = i == Equip ? "Equip" : ((Cue)i).ToString();
+                notes[i] = AudioClip.Create("Pulse " + label,data.Length,1,Rate,false);
                 notes[i].SetData(data,0);
             }
+        }
+
+        public void PlayEquip(int volume)
+        {
+            if (volume > 0) source.PlayOneShot(notes[Equip],volume*.12f);
         }
 
         public void Play(Cue cue, int volume, bool vibrate)

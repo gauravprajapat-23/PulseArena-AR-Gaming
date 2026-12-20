@@ -85,7 +85,7 @@ namespace PulseArena
         void UpdateDefense()
         {
             if (!AdvanceDefense()) return;
-            art.PresentDefense(room.Anchor,defense,reducedMotion);
+            art.PresentDefense(room.Anchor,defense,StillEffects);
             presentedId = defense.Revision;
             locked = ContactAt(room.Camera.pixelRect.center) >= 0;
             if (holding)
@@ -114,10 +114,15 @@ namespace PulseArena
         {
             Text(new Rect(x+26,y+10,230,48), panel == MenuPanel.Modes ? "Play" : "Effects and controls",
                 25,Color.white,true,TextAnchor.MiddleLeft);
-            if (Button(new Rect(x+415,y+10,115,48),"Back")) { panel = MenuPanel.None; return; }
+            if (Button(new Rect(x+415,y+10,115,48),"Back"))
+            {
+                if (panel == MenuPanel.Modes && modesFromHome) ReturnToHome();
+                else panel = MenuPanel.None;
+                return;
+            }
             if (panel == MenuPanel.Modes)
             {
-                if (Button(new Rect(x+224,y+10,180,48),"LAN rooms",true)) { EnterLan(); return; }
+                if (Button(new Rect(x+224,y+10,180,48),"LAN rooms",true)) { lanFromHome = false; EnterLan(); return; }
                 if (Button(new Rect(x+26,y+70,504,49),"Target Lab",mode == SoloMode.TargetLab))
                     Choose(SoloMode.TargetLab,false);
                 if (Button(new Rect(x+26,y+129,504,49),"Drone Defense",mode == SoloMode.DroneDefense && !tutorial))
@@ -169,10 +174,11 @@ namespace PulseArena
             string title = paused ? "Round paused" : result ?
                 defense.Result == Outcome.Cleared ? "Core secured" :
                 defense.Result == Outcome.Timeout ? "Time expired" : "Reactor depleted" : ModeTitle;
-            string heading = defenseLatest == null || paused || result ? "PULSE ARENA   /   SOLO" :
-                $"LAST ROUND    {defenseLatest.Score:N0} PTS";
-            Text(new Rect(x+26,y+16,245,24),heading,14,Mint,true,TextAnchor.MiddleLeft);
-            Text(new Rect(x+26,y+45,385,44),title,28,Color.white,true,TextAnchor.MiddleLeft);
+            string heading = "PULSE ARENA   /   SOLO";
+            if (!paused && !result && defenseLatest != null) title += $"   ·   Last {defenseLatest.Score:N0} pts";
+            if (paused || result)
+                Text(new Rect(x+26,y+16,245,24),heading,14,Mint,true,TextAnchor.MiddleLeft);
+            Text(new Rect(x+26,y+58,504,32),title,25,Color.white,true,TextAnchor.MiddleLeft);
             string detail = paused ? $"{message} Check your space before placing again.\n{StageText}     {defense.SecondsLeft}s left     Core {defense.Reactor}%" :
                 result ? $"{ModeTitle}    /    {defense.Score:N0} points\n{StageText}    /    {defense.Hits} of {defense.Attempts} hits    /    {defense.Blocks} blocked\n" +
                     (saveFailed ? "Unsaved. Leaving discards this result." :
@@ -198,6 +204,7 @@ namespace PulseArena
                 BeginScan();
             if (Button(new Rect(x+362,y+250,168,50),paused ? "End round" : result ? "Home" : "Modes list"))
             {
+                if (result) { ReturnToHome(); return; }
                 Leave();
                 if (!paused && !result) panel = MenuPanel.Modes;
             }

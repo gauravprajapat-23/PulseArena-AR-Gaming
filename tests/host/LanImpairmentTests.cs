@@ -80,8 +80,8 @@ namespace PulseArena.Tests
             public bool Send(int connection, string payload)
             {
                 if (!routes.TryGetValue(connection,out var route)) return false;
-                if (payload.StartsWith("PA2 C ",StringComparison.Ordinal) && payload.Contains(" T ")) LastCommand = payload;
-                if (payload.StartsWith("PA2 S ",StringComparison.Ordinal)) route.Other.LastSnapshot = payload;
+                if (payload.StartsWith("PA3 C ",StringComparison.Ordinal) && payload.Contains(" T ")) LastCommand = payload;
+                if (payload.StartsWith("PA3 S ",StringComparison.Ordinal)) route.Other.LastSnapshot = payload;
                 route.Tail = clock.Arrival(route.Tail);
                 route.Other.incoming.Add((route.Tail,new LanEvent(LanEventKind.Message,route.RemoteId,payload)));
                 return true;
@@ -100,7 +100,7 @@ namespace PulseArena.Tests
                 route.Other.routes.Remove(route.RemoteId);
                 incoming.RemoveAll(x => x.Item.Connection == connection);
                 events.Enqueue(new LanEvent(LanEventKind.Disconnected,connection));
-                // Deliver a graceful close after the last reliable frame, including PA2 X.
+                // Deliver a graceful close after the last reliable frame, including PA3 X.
                 route.Other.incoming.Add((route.Tail,new LanEvent(LanEventKind.Disconnected,route.RemoteId)));
             }
 
@@ -120,13 +120,13 @@ namespace PulseArena.Tests
             public LanRoom Host => Rooms[0];
             public LanRoom Peer => Rooms[1];
 
-            public Match(int size,LanMode mode = LanMode.Sprint,bool retry = true)
+            public Match(int size,LanMode mode = LanMode.Sprint,bool retry = true,int limit = 0,int name = 0)
             {
                 clock.Retry = retry;
                 Rooms = new LanRoom[size];
                 Wires = new Endpoint[size];
                 Server = Wires[0] = new Endpoint(clock);
-                Rooms[0] = LanRoom.Host(Server,Code,mode);
+                Rooms[0] = LanRoom.Host(Server,Code,mode,limit,name);
                 for (int i = 1; i < size; i++)
                     Rooms[i] = LanRoom.Join(Wires[i] = Server.Dial(),Code);
             }
@@ -195,6 +195,56 @@ namespace PulseArena.Tests
             {
                 foreach (var room in Rooms) room.Dispose();
             }
+        }
+
+        [Test]
+        public void NamedRoomLimitAndSquadSwapsReachEveryAdmittedPlayer()
+        {
+            using var m = new Match(4,LanMode.Reactor,limit:3,name:2);
+            m.Advance(2000);
+            var admitted = m.Rooms.Where(r => r.Connected).ToArray();
+            Assert.AreEqual(3,admitted.Length);
+            Assert.IsTrue(admitted.All(r => r.Limit==3 && r.Name=="Helix" && r.Count==3));
+            var peer = admitted.Single(r => r.Self==2);
+            Assert.AreEqual(Squad.Tide,peer.Team(2));
+            Assert.IsTrue(peer.Choose(Squad.Sun));
+            m.Advance(1000);
+            Assert.IsTrue(admitted.All(r => r.Team(2)==Squad.Sun && r.Team(3)==Squad.Tide));
+            Assert.IsFalse(peer.AutoBalance());
+            Assert.IsTrue(m.Host.AutoBalance());
+            m.Advance(1000);
+            Assert.IsTrue(admitted.All(r => r.Team(2)==Squad.Tide && r.Team(3)==Squad.Sun));
+            Assert.IsTrue(m.Host.Align(1,90));
+            Assert.IsTrue(m.Host.SetReady(true));
+            Assert.IsFalse(m.Host.AutoBalance());
+            Assert.IsFalse(m.Host.Choose(Squad.Tide));
+        }
+
+        [Test]
+        public void ConcurrentGuardsBlockOnceAndResetOnWaveAndRematch()
+        {
+            using var m = new Match(4,LanMode.Reactor);
+            m.Start();
+            foreach (var r in m.Rooms) Assert.IsTrue(r.Guard());
+            m.Advance(2400);
+            Assert.IsTrue(m.Rooms.All(r => r.Blocks==1 && r.Integrity==100 && !r.Guard()));
+            m.Advance(3000);
+            Assert.IsTrue(m.Rooms.All(r => r.Blocks==1 && r.Integrity==90));
+            for (int i=0;i<4;i++)
+            {
+                Assert.IsTrue(m.Host.Hit(m.Host.Objective));
+                m.Advance(500);
+            }
+            Assert.IsTrue(m.Rooms.All(r => r.Stage==2 && r.CanGuard));
+            Assert.IsTrue(m.Peer.Guard());
+            m.Advance(3000);
+            Assert.IsTrue(m.Rooms.All(r => r.Blocks==2 && r.Integrity==90));
+            m.Advance(30000);
+            m.Converged(LanPhase.Finished,400);
+            Assert.IsTrue(m.Host.Rematch());
+            m.Advance(1000);
+            m.Converged(LanPhase.Lobby,0);
+            Assert.IsTrue(m.Rooms.All(r => r.Blocks==0 && !r.GuardArmed && r.Integrity==100));
         }
 
         [TestCase(2,LanMode.Duel)]

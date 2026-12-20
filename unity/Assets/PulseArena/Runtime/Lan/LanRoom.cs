@@ -9,10 +9,17 @@ namespace PulseArena
     public sealed class LanRoom : IDisposable
     {
         public const int MinimumQuality = 75;
+        static readonly string[] Names = { "Orbit", "Zenith", "Helix", "Flare", "Apex", "Comet" };
+        public static int NameCount => Names.Length;
+        public static string NameAt(int index) => Names[index];
+        public int NameIndex { get; private set; }
+        public string Name => Names[NameIndex];
+        public int Limit { get; private set; } = 4;
         public const int Duration = 60000, Grace = 15000, Silence = 4000;
         sealed class Seat
         {
             public int State, Score, Link, Quality;
+            public Squad Team;
             public string Ticket;
             public long Expires, NextShot;
         }
@@ -35,6 +42,10 @@ namespace PulseArena
         bool dirty, pending, welcomed;
         bool recalibrating, localTrackingLost;
         int untilImpact = 3000;
+        int guardState;
+        public int Blocks { get; private set; }
+        public bool GuardArmed => guardState == 1;
+        public bool CanGuard => Mode == LanMode.Reactor && CanPlay && guardState == 0;
         public LanMode Mode { get; private set; }
         public bool Shared => Mode != LanMode.Sprint;
         public int RoundDurationMs => DurationFor(Mode);
@@ -60,7 +71,7 @@ namespace PulseArena
         public string RoomCode => IsHost ? code : null;
         public int Count => CountAtLeast(1);
         public bool CanStart => IsHost && Connected && Phase == LanPhase.Lobby &&
-            Count >= 2 && CountAtLeast(4) == Count;
+            Count >= 2 && Count <= Limit && CountAtLeast(4) == Count && Math.Abs(Balance()) <= 1;
         public bool CanPlay => Connected && !localTrackingLost && Phase == LanPhase.Playing && !Frozen && Ready(Self) && CountAtLeast(4) >= 2;
         public bool Occupied(int id) => id >= 1 && id <= 4 && seats[id].State != 0;
         public bool Online(int id) => Occupied(id) && seats[id].State >= 2;
@@ -95,10 +106,18 @@ namespace PulseArena
             else BeginConnect();
         }
 
-        public static LanRoom Host(ILanTransport wire, string code, LanMode mode = LanMode.Sprint)
+        public static LanRoom Host(ILanTransport wire, string code, LanMode mode = LanMode.Sprint,
+            int limit = 0, int name = 0)
         {
             if (!Enum.IsDefined(typeof(LanMode),mode)) throw new ArgumentOutOfRangeException(nameof(mode));
-            return new LanRoom(wire,code,true) { Mode = mode, RemainingMs = DurationFor(mode) };
+            if (limit == 0) limit = mode == LanMode.Duel ? 2 : 4;
+            if (limit < 2 || limit > 4 || (mode == LanMode.Duel && limit != 2))
+                throw new ArgumentOutOfRangeException(nameof(limit));
+            if (name < 0 || name >= NameCount) throw new ArgumentOutOfRangeException(nameof(name));
+            var room = new LanRoom(wire,code,true)
+                { Mode = mode, RemainingMs = DurationFor(mode), Limit = limit, NameIndex = name };
+            if (mode == LanMode.Reactor) room.seats[1].Team = Squad.Sun;
+            return room;
         }
         public static LanRoom Join(ILanTransport wire, string code) => new LanRoom(wire,code,false);
 
@@ -168,7 +187,8 @@ namespace PulseArena
                 untilImpact -= ms;
                 while (untilImpact <= 0 && Integrity > 0)
                 {
-                    Integrity -= 10;
+                    if (GuardArmed) { guardState = 2; Blocks++; }
+                    else Integrity -= 10;
                     Objective++;
                     untilImpact += 3000;
                     dirty = true;
@@ -188,7 +208,7 @@ namespace PulseArena
                 var s = seats[i];
                 if (s.State != 1 || now < s.Expires) continue;
                 s.Ticket = null;
-                if (Phase == LanPhase.Lobby) { seats[i] = new Seat(); dirty = true; }
+                if (Phase == LanPhase.Lobby) { seats[i] = new Seat(); RestoreBalance(); dirty = true; }
             }
             if (Shared && Phase == LanPhase.Playing)
             {
@@ -243,6 +263,9 @@ namespace PulseArena
                 ApplyPlacement(current.Seat,true,value);
             else if (f[5] == "M" && Shared && value == 0) ResetAlignment();
             else if (f[5] == "R" && value <= 1) ApplyReady(current.Seat,value == 1);
+            else if (f[5] == "S" && Mode == LanMode.Reactor && (value == 1 || value == 2))
+                Assign(current.Seat,(Squad)value);
+            else if (f[5] == "G" && Mode == LanMode.Reactor) ApplyGuard(current.Seat,value);
             else if (f[5] == "T") ApplyHit(current.Seat,value);
             else Deny(id,"protocol");
         }
@@ -264,11 +287,12 @@ namespace PulseArena
             }
             if (!resume)
             {
-                if (Phase != LanPhase.Lobby || Count >= (Mode == LanMode.Duel ? 2 : 4)) { Deny(id,"full"); return; }
+                if (Phase != LanPhase.Lobby || Count >= Limit) { Deny(id,"full"); return; }
                 requested = 2;
                 while (Occupied(requested)) requested++;
                 seat = seats[requested];
                 seat.Ticket = Secret();
+                if (Mode == LanMode.Reactor) seat.Team = Balance() > 0 ? Squad.Tide : Squad.Sun;
             }
             seat.State = 2;
             seat.Link = id;
@@ -307,6 +331,9 @@ namespace PulseArena
             for (int i=1;i<=4;i++) b.Append($" {seats[i].State} {seats[i].Score}");
             b.Append($" {(int)Mode} {AlignmentRevision} {Integrity} {(recalibrating ? 1 : 0)}");
             for (int i=1;i<=4;i++) b.Append($" {Quality(i)}");
+            b.Append($" {Limit} {NameIndex}");
+            for (int i=1;i<=4;i++) b.Append($" {(int)Team(i)}");
+            b.Append($" {guardState} {Blocks}");
             string snapshot = b.ToString();
             dead.Clear();
             foreach (var pair in links)
@@ -349,9 +376,14 @@ namespace PulseArena
             if (!welcomed || !Decode(f,decoded) || f[2] != session ||
                 decoded[5+(Self-1)*2] < 2) { Close("Invalid room data"); return; }
             if (decoded[0] <= revision) return;
-            if (revision > 0 && ((int)Mode != decoded[13] || decoded[14] < AlignmentRevision || decoded[1] < Round))
+            if (revision > 0 && ((int)Mode != decoded[13] || Limit != decoded[21] ||
+                NameIndex != decoded[22] || decoded[14] < AlignmentRevision || decoded[1] < Round))
             { Close("Invalid room revision"); return; }
             Mode = (LanMode)decoded[13];
+            Limit = decoded[21];
+            NameIndex = decoded[22];
+            guardState = decoded[27];
+            Blocks = decoded[28];
             AlignmentRevision = decoded[14];
             Integrity = decoded[15];
             recalibrating = decoded[16] == 1;
@@ -363,6 +395,7 @@ namespace PulseArena
             for (int i=1;i<=4;i++)
             {
                 seats[i].Quality = decoded[16+i];
+                seats[i].Team = (Squad)decoded[22+i];
                 seats[i].State = decoded[5+(i-1)*2];
                 seats[i].Score = decoded[6+(i-1)*2];
             }
@@ -391,6 +424,82 @@ namespace PulseArena
             { Lost("Connection lost"); return false; }
             lastSent = now;
             return true;
+        }
+
+        // Team Reactor has two identification squads under a single cooperative score.
+        // A reserved seat keeps its assignment until it expires or is removed on rematch.
+        public Squad Team(int id) => Occupied(id) ? seats[id].Team : Squad.None;
+
+        int Balance()
+        {
+            int balance = 0;
+            for (int i=1;i<=4;i++)
+                if (Team(i) != Squad.None) balance += Team(i) == Squad.Sun ? 1 : -1;
+            return balance;
+        }
+
+        void RestoreBalance()
+        {
+            int balance = Balance();
+            if (Math.Abs(balance) <= 1) return;
+            Squad larger = balance > 0 ? Squad.Sun : Squad.Tide;
+            // A four-seat roster that began balanced needs at most one reassignment.
+            for (int i=4;i>=1;i--)
+            {
+                if (Team(i) != larger) continue;
+                seats[i].Team = larger == Squad.Sun ? Squad.Tide : Squad.Sun;
+                if (Ready(i)) seats[i].State = 3;
+                return;
+            }
+        }
+
+        public bool CanBalance => IsHost && Mode == LanMode.Reactor && Phase == LanPhase.Lobby &&
+            CountAtLeast(4) == 0 && CountAtLeast(2) == Count && Count >= 2;
+
+        public bool AutoBalance()
+        {
+            if (!CanBalance) return false;
+            Squad next = Squad.Sun;
+            for (int i=1;i<=4;i++)
+            {
+                if (!Occupied(i)) continue;
+                seats[i].Team = next;
+                next = next == Squad.Sun ? Squad.Tide : Squad.Sun;
+            }
+            dirty = true;
+            return true;
+        }
+
+        // Zero permits a direct switch. A positive id identifies an
+        // unready slot that can swap. Ready and disconnected seats stay locked.
+        int SwapSeat(int id,Squad target)
+        {
+            if (!Connected || Mode != LanMode.Reactor || Phase != LanPhase.Lobby ||
+                !Online(id) || Ready(id) || Team(id) == target ||
+                (target != Squad.Sun && target != Squad.Tide)) return -1;
+            if (Math.Abs(Balance() + (target == Squad.Sun ? 2 : -2)) <= 1) return 0;
+            for (int i=4;i>=1;i--)
+                if (Online(i) && !Ready(i) && Team(i) == target) return i;
+            return -1;
+        }
+
+        public bool CanChoose(Squad target) => SwapSeat(Self,target) >= 0;
+
+        public bool Choose(Squad target)
+        {
+            if (!CanChoose(target)) return false;
+            if (IsHost) Assign(Self,target);
+            else return Command("S",(int)target);
+            return true;
+        }
+
+        void Assign(int id,Squad target)
+        {
+            int swap = SwapSeat(id,target);
+            if (swap < 0) return;
+            if (swap != 0) seats[swap].Team = Team(id);
+            seats[id].Team = target;
+            dirty = true;
         }
 
         public bool Align(int revision,int quality)
@@ -465,6 +574,23 @@ namespace PulseArena
             return true;
         }
 
+        // Each cooperative wave has one team-wide shield. Late requests for
+        // an old wave cannot spend the next wave's charge.
+        public bool Guard()
+        {
+            if (!CanGuard) return false;
+            return IsHost ? ApplyGuard(1,Stage) : Command("G",Stage);
+        }
+
+        bool ApplyGuard(int id,int wave)
+        {
+            if (Mode != LanMode.Reactor || Phase != LanPhase.Playing || Frozen ||
+                !Ready(id) || guardState != 0 || wave != Stage) return false;
+            guardState = 1;
+            dirty = true;
+            return true;
+        }
+
         public bool Hit(int objective)
         {
             if (!CanPlay || objective != Objective) return false;
@@ -476,7 +602,9 @@ namespace PulseArena
             var s = seats[id];
             if (Phase != LanPhase.Playing || Frozen || CountAtLeast(4) < 2 || !Ready(id) ||
                 now < s.NextShot || objective != Objective) return false;
+            int before = Stage;
             s.Score += 100;
+            if (Mode == LanMode.Reactor && Stage != before) guardState = 0;
             untilImpact = 3000;
             if (Won) Finish();
             s.NextShot = now + 400;
@@ -502,8 +630,10 @@ namespace PulseArena
                 if (!Online(i)) seats[i] = new Seat();
                 else { s.Score = 0; s.NextShot = 0; s.State = 2; }
             }
+            RestoreBalance();
             RemainingMs = RoundDurationMs;
             Integrity = 100;
+            guardState = Blocks = 0;
             untilImpact = 3000;
             if (Shared) AlignmentRevision++;
             Objective = 1;

@@ -57,7 +57,11 @@ namespace UnityEngine
 
     public struct Ray { public Vector3 origin, direction; }
     public class Shader : Object { public bool isSupported = true; }
-    public static class Resources { public static T Load<T>(string name) where T : new() => new T(); }
+    public static class Resources
+    {
+        public static bool Missing;
+        public static T Load<T>(string name) where T : new() => Missing ? default : new T();
+    }
     public enum KeyCode { Escape }
     public static class Input { public static bool Held; public static bool GetMouseButton(int button) => Held; public static bool GetKeyDown(KeyCode key) => false; }
     public static class SleepTimeout { public const int NeverSleep = -1, SystemSetting = -2; }
@@ -66,9 +70,21 @@ namespace UnityEngine
         public static int width, height, sleepTimeout;
         public static Rect safeArea;
     }
+    public static class GUIUtility
+    {
+        public static string systemCopyBuffer;
+        public static void RotateAroundPivot(float angle,Vector2 pivot) {}
+    }
+    public enum ScaleMode { StretchToFill }
+    public static class SystemInfo { public static int systemMemorySize = 6144; }
     public static class PlayerPrefs
     {
         public static readonly Dictionary<string,int> Values = new Dictionary<string,int>();
+        public static readonly Dictionary<string,string> Strings = new Dictionary<string,string>();
+        public static void DeleteKey(string key) { Values.Remove(key); Strings.Remove(key); }
+        public static void DeleteAll() { Values.Clear(); Strings.Clear(); }
+        public static string GetString(string key,string fallback="") => Strings.TryGetValue(key,out string value) ? value : fallback;
+        public static void SetString(string key,string value) => Strings[key] = value;
         public static int GetInt(string key, int fallback) => Values.TryGetValue(key, out int v) ? v : fallback;
         public static void SetInt(string key, int value) => Values[key] = value;
         public static void Save() {}
@@ -127,10 +143,19 @@ namespace UnityEngine
         public static bool enabled = true;
         public static readonly Dictionary<string,Rect> Labels = new Dictionary<string,Rect>();
         public static void Label(Rect r, string s, GUIStyle style) => Labels[s] = r;
-        public static string TextField(Rect r, string text, int length, GUIStyle style) => text;
+        public static string NextText;
+        public static string TextField(Rect r,string text,int length,GUIStyle style)
+        {
+            var value = NextText ?? text;
+            NextText = null;
+            return value;
+        }
+        public static void DrawTexture(Rect r,Texture2D t,ScaleMode mode,bool blend,float ratio,Color tint,float border,float radius) {}
+        public static readonly List<Rect> Buttons = new List<Rect>();
         public static void DrawTexture(Rect r, Texture2D t) {}
         public static bool Button(Rect r, GUIContent content, GUIStyle style)
         {
+            Buttons.Add(r);
             var e = Event.current;
             if (!enabled || e.type != EventType.MouseUp || !r.Contains(e.mousePosition)) return false;
             e.Use();
