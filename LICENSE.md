@@ -17,4 +17,6 @@ AR-P03 · 19 December 2026 · Pulse Arena project. The [four hull designs](unity
 | NUnit and NUnitLite 3.14.0 | [NUnit license](https://github.com/nunit/nunit/blob/v3.14.0/LICENSE.txt) | MIT, test host only. Keep the copyright and license notices if redistributing test binaries |
 | Android SDK and Google Play Services for AR | [Google ARCore terms](https://developers.google.com/ar/develop/terms) | Review the SDK terms and required disclosures before device distribution |
 
+The AR-P08 Aurora accents are original procedural artwork. Host compilation used Unity IAP 5.6.2 and Google Mobile Ads for Unity 11.7.0 outside the project. The repository includes only original adapter source. Review SDK licenses, transitive dependencies, privacy disclosures and attribution before any distribution. See the [billing](docs/BILLING_SANDBOX.md) and [ads](docs/AD_POLICY.md) test guides.
+
 For each future asset, record the author, origin URL, version, license, attribution text and redistribution rights before merging. Never commit a paid asset or signing key to this repository without the appropriate rights and storage controls.

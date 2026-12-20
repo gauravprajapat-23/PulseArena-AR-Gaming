@@ -16,6 +16,7 @@ namespace PulseArena
             profilePage = ProfileTab.Main;
             profileNotice = "";
             progress = null;
+            if (shell == Shell.Shop && CommerceSafe && shop != null && !shop.Busy) shop.Connect();
             if (shell != Shell.Progress) return;
             progressDate = DateTime.Today;
             try { progress = ResultStore.Summarize(Root,progressDate); }
@@ -49,6 +50,7 @@ namespace PulseArena
                 case Shell.Progress: ShowProgress(x,y); break;
                 case Shell.Settings: ProfileSettings(x,y); break;
                 case Shell.Shop:
+                    if (shop != null) { DrawTestShop(x,y); break; }
                     DrawEmblem(new Rect(x+222,y+62,60,60),0);
                     Text(new Rect(x,y+122,504,46),"Purchases unavailable",22,Gold,true);
                     Text(new Rect(x,y+168,504,66),
@@ -190,7 +192,7 @@ namespace PulseArena
             if (profilePage == ProfileTab.Erase && savedGuest != null)
             {
                 Text(new Rect(x,y+70,504,100),
-                    "Erase this guest, backup copies, rounds, XP, credits, claims, gear and settings? This cannot be undone. Clipboard copies remain.",17,Soft);
+                    "Erase this guest, backup copies, rounds, XP, credits, claims, gear, saved access and settings? This cannot be undone. Clipboard copies remain.",17,Soft);
                 Text(new Rect(x,y+174,504,62),profileNotice,16,Gold);
                 if (Button(new Rect(x,y+246,244,48),"Cancel",true)) { BackProfileView(); return; }
                 if (Button(new Rect(x+260,y+246,244,48),"Erase local data"))

@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
-    <DefineConstants>$(DefineConstants);UNITY_ANDROID</DefineConstants>
+    <DefineConstants>$(DefineConstants);UNITY_ANDROID;PULSE_ARENA_HOST</DefineConstants>
     <PulseArenaAssets>../../unity/Assets/PulseArena</PulseArenaAssets>
   </PropertyGroup>
   <ItemGroup>
@@ -10,6 +10,10 @@
     <PackageReference Include="NUnitLite" Version="3.14.0" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="$(PulseArenaAssets)/Runtime/Rules/AdPolicy.cs" Link="Runtime/AdPolicy.cs" />
+    <Compile Include="$(PulseArenaAssets)/Runtime/Rules/GrantCache.cs" Link="Runtime/GrantCache.cs" />
+    <Compile Include="$(PulseArenaAssets)/Runtime/Rules/StoreSession.cs" Link="Runtime/StoreSession.cs" />
+    <Compile Include="$(PulseArenaAssets)/Runtime/SandboxShop.cs" Link="Runtime/SandboxShop.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Rules/DefenseRound.cs" Link="Runtime/DefenseRound.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Rules/DroneShape.cs" Link="Runtime/DroneShape.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/DefenseController.cs" Link="Runtime/DefenseController.cs" />

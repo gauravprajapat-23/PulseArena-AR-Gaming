@@ -36,6 +36,11 @@ namespace PulseArena
                         wordWrap = true, padding = new RectOffset(), richText = false,
                         clipping = TextClipping.Clip
                     };
+                if (ads?.Showing == true)
+                {
+                    Text(new Rect(0,0,width,height),"Waiting for test ad…",18,Mint);
+                    return;
+                }
                 if (settingsFailed)
                 {
                     float x = (width-504)/2, y = (height-176)/2;

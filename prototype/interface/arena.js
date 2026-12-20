@@ -9,7 +9,7 @@ const defaults = () => ({
   stable:false,step:0,hits:0,score:0,active:12,practice:false,joined:false,launcher:false,
   options:{'High contrast':false,'Reduced motion':true,'Low flash':true,'Haptics':false,'Sound':true},
   gear:'Tide',trail:'Ribbon',room:'Orbit Lab',slot:0,
-  played:new Set(),claims:new Set(),milestones:false,xp:0,credits:0,receipt:0
+  sampleOrders:new Map(),played:new Set(),claims:new Set(),milestones:false,xp:0,credits:0,receipt:0
 });
 let state=defaults(), page, timer, actions=[], backTo=7, privacyFrom=2, equipFrom=7, pausedFrom=12;
 const esc = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -191,6 +191,28 @@ function demoProgress(){
     row(choice('Daily missions',!s.milestones,set('milestones',false)),choice('Milestones',s.milestones,set('milestones',true)))+
     goals.join('')+button('Equipment',()=>{equipFrom=26;go(27)}),7,'Local guest');
 }
+function demoShop(){
+  const orders=state.sampleOrders;
+  function offer(name,price,detail){
+    if(orders.get(name)==='owned')return notice(name+' · Demo owned');
+    if(orders.get(name)==='pending')return notice(name+' · Pending approval');
+    return card(name+' · ₹'+price+' sample',detail,()=>ask('Sample checkout',
+      name+' · ₹'+price+' · No real payment. This sample resets on reload.',
+      primary('Simulate approval',()=>{orders.set(name,'owned');go(28)}),
+      button('Simulate pending',()=>{orders.set(name,'pending');go(28)}),
+      button('Cancel purchase',()=>ask('Purchase cancelled','No credits deducted. Your equipment is unchanged.',primary('Done',27)))));
+  }
+  function restore(){
+    const pending=[...orders.keys()].filter(name=>orders.get(name)==='pending');
+    if(pending.length)return ask('Pending orders',pending.join(', ')+' · Choose a simulated store response.',
+      primary('Approve pending',()=>{pending.forEach(name=>orders.set(name,'owned'));go(28)}),
+      button('Decline pending',()=>{pending.forEach(name=>orders.delete(name));go(28)}));
+    ask('Sample restore',orders.size?'Restored in this tab · '+[...orders.keys()].join(', '):'No sample purchases yet.',primary('Done',28));
+  }
+  return panel('Shop','India · Design preview only. No real payments or ads.',
+    offer('Aurora',99,'Cosmetic sight accents only')+offer('Ad-free',149,'Turns off both optional ad formats')+
+    button('Restore purchases',restore)+button('Home',7),27);
+}
 function view(n){
   const s=state, title=titles[n-1], name=esc(s.name), group='Private LAN';
   const info=(lead,body,back=7,section)=>panel(title,lead,body,back,section);
@@ -274,9 +296,7 @@ function view(n){
       [[12,'Vesper','gear','Finish Target Lab'],[13,'Orbit','trail','Clear two defense waves'],[14,'Nova','badge','Defeat the Guardian']]
         .map(([mode,item,key,goal])=>s.played.has(mode)?choice(item+' · Earned',s[key]===item,set(key,item)):
           button(item+' · Locked · '+goal,()=>s.practice?go(4):start(mode))).join('')+button('Shop',28),equipFrom);
-    case 28:return info('Purchases unavailable offline. Try the cancellation flow with a fictional price.',
-      card('Aurora · ₹99 sample','Cosmetic only · No real payment',()=>ask('Sample checkout','This design preview cannot charge you.',primary('Cancel purchase',()=>ask('Purchase cancelled','No credits deducted. Your equipment is unchanged.',primary('Done',27)))))+
-      button('Restore purchases',()=>warn('Billing unavailable in this demo.'))+button('Home',7),27);
+    case 28:return demoShop();
     case 29:return info('Player preferences · Standard graphics',
       row(...Object.keys(s.options).map(k=>options([k])))+(s.practice?button('Set up AR',4):button('Replay tutorial',()=>start(11)))+button('Help & privacy',privacy)+
       row(button('Defaults',set('options',defaults().options)),button('Reset data',reset,'alert')));

@@ -176,6 +176,7 @@ namespace PulseArena
             {
                 GuestStore.ValidateClear(Root);
                 ResultStore.ValidateClear(Root);
+                GrantCache.Clear(Root,true);
                 if (!HasPendingReset())
                 {
                     // Creation itself records the decision. There is no payload to tear.
@@ -183,6 +184,8 @@ namespace PulseArena
                     stream.Flush(true);
                 }
                 resetPending = true;
+                CloseSandbox();
+                GrantCache.Clear(Root,false);
                 ResultStore.ClearSoloHistory(Root);
                 GuestStore.Clear(Root);
                 ResetGuest();

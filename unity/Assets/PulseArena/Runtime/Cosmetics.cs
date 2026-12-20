@@ -164,6 +164,7 @@ namespace PulseArena
         {
             if (Event.current.type != EventType.Repaint || (screen != ScreenState.Active && !placed)) return;
             DrawKit(at,1,equipped[0],equipped[1],reducedFlash || onTarget);
+            if (wearAurora && shop?.Owns(StoreIds.Aurora) == true) DrawAurora(at);
         }
 
         // Side fins remain outside the central aiming marks. No flash or screen-wide effects.

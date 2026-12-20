@@ -101,6 +101,7 @@ namespace PulseArena
 
         void BackShell()
         {
+            if (shell == Shell.Shop && selectedOffer != null) { selectedOffer = null; return; }
             if (IsProfilePage(shell) && BackProfileView()) return;
             if (shell == Shell.Equipment) kitPreview = equipped[kitTab];
             requestId++;
@@ -319,7 +320,14 @@ namespace PulseArena
         void HomePage(float x,float y)
         {
             DrawEmblem(new Rect(x+20,y+14,48,48),EquippedEmblem);
-            Text(new Rect(x+80,y+12,290,48),alias,22,Color.white,true,TextAnchor.MiddleLeft);
+            RefreshAds();
+            bool adBreak = ads?.CanShow(AdKind.Interstitial) == true;
+            Text(new Rect(x+80,y+12,adBreak ? 150 : 290,48),alias,22,Color.white,true,TextAnchor.MiddleLeft);
+            if (adBreak && Button(new Rect(x+232,y+12,140,48),"Optional ad"))
+            {
+                ads.TryShow(AdKind.Interstitial);
+                return;
+            }
             if (Button(new Rect(x+382,y+12,152,48),"Edit profile")) OpenShell(Shell.Guest);
             Text(new Rect(x+20,y+68,512,34),practiceOnly ? "Offline guest   /   Camera-free practice" :
                 "Offline guest   /   Solo works offline   /   LAN uses local Wi-Fi",16,Mint);

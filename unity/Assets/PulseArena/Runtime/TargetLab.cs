@@ -69,6 +69,11 @@ namespace PulseArena
                     historyWarning = false;
                 }
                 saveFailed = false;
+                if (shop != null)
+                {
+                    ads.RecordMatch((Defending ? defense.Receipt : round.Receipt).MatchId);
+                    betweenMatches = true;
+                }
                 RefreshOwnership();
             }
             catch (Exception ex) when (StorageError(ex)) { saveFailed = true; }
@@ -76,6 +81,7 @@ namespace PulseArena
 
         void BeginScan(int? repeatSeed = null)
         {
+            betweenMatches = false;
             if (room.IsTooHot || art == null) return;
             if (Defending)
             {
@@ -109,6 +115,8 @@ namespace PulseArena
 
         void Update()
         {
+            RefreshAds();
+            if (ads?.Showing == true) return;
             if (settingsFailed)
             {
                 if (Input.GetKeyDown(KeyCode.Escape)) settingsFailed = false;
@@ -257,6 +265,8 @@ namespace PulseArena
 
         void OnApplicationFocus(bool focused)
         {
+            lostFocus = !focused;
+            RefreshAds();
             if (!focused && shell == Shell.Practice) practicePaused = true;
             if (panel == MenuPanel.Lan && !focused && room && !room.IsStarting) { SuspendLan(); return; }
             if (!focused && room && !room.IsStarting)
@@ -265,13 +275,15 @@ namespace PulseArena
 
         void OnApplicationPause(bool paused)
         {
+            pausedApp = paused;
+            RefreshAds();
             if (paused && shell == Shell.Practice) practicePaused = true;
             if (panel == MenuPanel.Lan && paused && room && !room.IsStarting) { SuspendLan(); return; }
             if (paused && room && !room.IsStarting)
                 Interrupt("background", "You left the game.");
         }
 
-        void OnDisable() { CloseLan(); Leave(); }
-        void OnDestroy() { sound?.Dispose(); art?.Dispose(); }
+        void OnDisable() { CloseSandbox(); CloseLan(); Leave(); }
+        void OnDestroy() { CloseSandbox(); sound?.Dispose(); art?.Dispose(); }
     }
 }

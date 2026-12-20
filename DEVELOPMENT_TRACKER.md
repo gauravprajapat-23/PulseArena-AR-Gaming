@@ -1,5 +1,5 @@
 # Pulse Arena AR — Development Tracker
-**Version 1.8 · 20 December 2026 · AR-P07 host verification complete · G1–G4 open**
+**Version 1.9 · 20 December 2026 · AR-P08 host verification complete · G1–G5 open**
 
 ## Execution rules
 - Attach evidence before closing a task. Use [verification gates](docs/qa/GATES.md) and the [run template](docs/qa/RECORD.md).
@@ -9,8 +9,8 @@
 - Keep CI, deployment, store publishing and paid services disabled until explicitly approved.
 
 ## Summary
-- Tasks: 79 across 11 phases. 5 verified, 45 host verified, 7 implemented awaiting verification, 2 blocked, 18 not started and 2 deferred.
-- All eight [AR-P02](docs/qa/evidence/AR-P02.md), seven [AR-P03](docs/qa/evidence/AR-P03.md), eight [AR-P04](docs/qa/evidence/AR-P04.md), seven [AR-P05](docs/qa/evidence/AR-P05.md), nine [AR-P06](docs/qa/evidence/AR-P06.md) and six [AR-P07](docs/qa/evidence/AR-P07.md) tasks have host evidence. The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
+- Tasks: 79 across 11 phases. 5 verified, 52 host verified, 7 implemented awaiting verification, 2 blocked and 13 not started.
+- All eight [AR-P02](docs/qa/evidence/AR-P02.md), seven [AR-P03](docs/qa/evidence/AR-P03.md), eight [AR-P04](docs/qa/evidence/AR-P04.md), seven [AR-P05](docs/qa/evidence/AR-P05.md), nine [AR-P06](docs/qa/evidence/AR-P06.md), six [AR-P07](docs/qa/evidence/AR-P07.md) and seven [AR-P08](docs/qa/evidence/AR-P08.md) tasks have host evidence. The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
 
 | Phase | Name | Tasks | Status |
 |---|---|---:|---|
@@ -22,7 +22,7 @@
 | AR-P05 | Shared AR and local multiplayer modes | 7 | HOST VERIFIED |
 | AR-P06 | UI/UX and content production | 9 | HOST VERIFIED |
 | AR-P07 | Progression and offline persistence | 6 | HOST VERIFIED |
-| AR-P08 | Commercial monetization and optional online planning | 7 | NOT STARTED |
+| AR-P08 | Commercial monetization and optional online planning | 7 | HOST VERIFIED |
 | AR-P09 | Safety, security and device QA | 8 | NOT STARTED |
 | AR-P10 | Release preparation | 5 | NOT STARTED |
 
@@ -120,13 +120,13 @@
 ## AR-P08 — Commercial monetization and optional online planning
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
 |---|---|---|---|---|
-| AR-P08-01 | Approve monetization and pricing policy | AR-P07-06 | User approval of cosmetic products/ads/regions; no activation | NOT STARTED |
-| AR-P08-02 | Integrate platform billing sandbox | AR-P08-01 | Purchase, cancellation, pending and restore tested | NOT STARTED |
-| AR-P08-03 | Optional rewarded and between-match ads | AR-P08-01 | No ads during gameplay; consent and entitlement suppression tested | NOT STARTED |
-| AR-P08-04 | Entitlement and offline restore handling | AR-P08-02 | Purchase receipt validation and offline cached access documented | NOT STARTED |
-| AR-P08-05 | Define optional online service architecture | AR-P05-07 | Cost, authority, account deletion and privacy reviewed; no deployment | NOT STARTED |
-| AR-P08-06 | Online private rooms feasibility (P2 deferred) | AR-P08-05 | Approved separate scope; prototype only after authorization | DEFERRED |
-| AR-P08-07 | Remote co-op and verified leaderboards (P2 deferred) | AR-P08-06 | Separate spaces, verified score, opt-in and moderation requirements | DEFERRED |
+| AR-P08-01 | Approve monetization and pricing policy | AR-P07-06 | [India testing approval](docs/MONETIZATION.md) for ₹99 Aurora, ₹149 ad-free and two optional ad formats. No activation | HOST VERIFIED |
+| AR-P08-02 | Integrate platform billing sandbox | AR-P08-01 | [Unity IAP adapter](docs/BILLING_SANDBOX.md), cancellation, pending, checkout and restore exercised on host. Play trial pending | HOST VERIFIED |
+| AR-P08-03 | Optional rewarded and between-match ads | AR-P08-01 | [Ad policy](docs/AD_POLICY.md) covers consent, caps, play exclusion and ad-free suppression. SDK device trial pending | HOST VERIFIED |
+| AR-P08-04 | Entitlement and offline restore handling | AR-P08-02 | [Signed offline grants](docs/MONETIZATION.md) and [synthetic Play verification](docs/TEST_AUTHORITY.md) cover replay, recovery and reset | HOST VERIFIED |
+| AR-P08-05 | Define optional online service architecture | AR-P05-07 | [Architecture review](docs/ONLINE_PLAN.md) covers cost, authority, privacy and deletion. No deployment | HOST VERIFIED |
+| AR-P08-06 | Online private rooms feasibility (P2 deferred) | AR-P08-05 | [Private room feasibility](docs/ONLINE_PLAN.md) checked offline. Separate authorization required for a network prototype | HOST VERIFIED |
+| AR-P08-07 | Remote co-op and verified leaderboards (P2 deferred) | AR-P08-06 | [Separated play spaces, authority scoring, opt-in and moderation](docs/ONLINE_PLAN.md) modeled offline. Live P2 deferred | HOST VERIFIED |
 
 ## AR-P09 — Safety, security and device QA
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
@@ -171,6 +171,7 @@
 | 19 December 2026 | AR-P05-01 through AR-P05-07 | Linux, synthetic marker observations, TCP loopback and simulated networks | 145 C#, 11 Python and 15 JavaScript tests passed. G3 remains open | [Shared AR evidence](docs/qa/evidence/AR-P05.md) |
 | 20 December 2026 | AR-P06-01 through AR-P06-09 | Linux, simulated Unity, loopback sockets and Chromium | 170 C#, 11 Python, 15 JavaScript and 120 browser layouts passed. G4 remains open | [Interface evidence](docs/qa/evidence/AR-P06.md) |
 | 20 December 2026 | AR-P07-01 through AR-P07-06 | Linux, temporary files, simulated Unity, loopback and Chromium | 210 C#, 11 Python, 15 JavaScript and 120 browser layouts passed. G4 remains open | [Progression evidence](docs/qa/evidence/AR-P07.md) |
+| 20 December 2026 | AR-P08-01 through AR-P08-07 | Linux, managed SDK references, simulated store and ads, offline room simulation | 271 C#, 11 IAP assertions, 23 Python, 15 JavaScript and 120 browser layouts passed | [Test shop and planning](docs/qa/evidence/AR-P08.md) |
 
 ## Outstanding validation
 
@@ -179,3 +180,5 @@ The Unity import, Android build and physical tests remain pending. G1 requires t
 G3 requires the [physical network and alignment matrix](docs/qa/evidence/AR-P05.md). Retest three-player Circuit and Reactor under packet loss. [Shared play](unity/SHARED_AR.md) uses a common printed reference. [LAN Sprint](unity/LAN.md) retains independent placements.
 
 G4 requires the [native screen and content checks](docs/qa/evidence/AR-P06.md) and [persistence, unlock and recovery checks](docs/qa/evidence/AR-P07.md) on hardware.
+
+G5 requires [store and ad checks](docs/qa/evidence/AR-P08.md) on eligible hardware if enabled. The India policy covers testing only. Real purchases, ad serving, online services and deployment remain off. AR-P08-06 and AR-P08-07 cover planning only. P2 network implementation remains deferred.
