@@ -137,16 +137,14 @@ namespace PulseArena
             if (Button(new Rect(x+26,y+128,245,48), volume == 0 ? "Sound · Off" : $"Sound · {volume}/3"))
             {
                 volume = (volume+1)%4;
-                PlayerPrefs.SetInt("cueVolume",volume);
-                PlayerPrefs.Save();
+                WriteSettings();
                 if (volume == 0) sound?.Stop();
             }
             if (Button(new Rect(x+285,y+128,245,48),reducedMotion ? "Haptics · Muted" :
                 haptics ? "Haptics · On" : "Haptics · Off",false,!reducedMotion))
             {
                 haptics = !haptics;
-                PlayerPrefs.SetInt("damageHaptics",haptics ? 1 : 0);
-                PlayerPrefs.Save();
+                WriteSettings();
             }
             Text(new Rect(x+26,y+183,504,120),
                 "Prism fires once. Arc bursts across targets. Hold Echo to link. Halo hits the group.\nGuard blocks strikes. Bloom repairs and charges. Ripple slows attacks. Lens widens aim.",

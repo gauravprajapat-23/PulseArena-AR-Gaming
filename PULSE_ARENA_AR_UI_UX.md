@@ -1,7 +1,7 @@
 # Pulse Arena AR — UI/UX Specification (30 screens)
-**Version 1.2 · 20 December 2026 · Interface and native screen plan**
+**Version 1.3 · 20 December 2026 · Interface and native screen plan**
 
-The [30-screen interactive prototype](prototype/interface/index.html) uses sample data. The [Unity implementation](unity/Assets/PulseArena/Runtime/ArenaShell.cs) uses local guest data and live game state. See the [screen matrix](docs/qa/evidence/AR-P06.md) for tested paths and remaining device checks. Native billing is unavailable. Daily rewards and unlocks are planned for AR-P07.
+The [30-screen interactive prototype](prototype/interface/index.html) uses sample data. The [Unity implementation](unity/Assets/PulseArena/Runtime/ArenaShell.cs) uses local guest data and live game state. See the [screen matrix](docs/qa/evidence/AR-P06.md) for tested paths and remaining device checks. Native billing is unavailable. The [offline progression flows](docs/qa/evidence/AR-P07.md) cover daily claims, milestones, earned items, backup recovery and reset.
 
 ## Design direction
 Original futuristic recreational sports UI, not an imitation of a specific title. Graphite surface, cyan and amber accents, violet atmospheric gradients, angular holographic targets. Use original geometric art; never realistic weapon imagery. Menus may use portrait and landscape responsive layouts; matches default landscape. Priority: readability, large controls, predictable back navigation, immediate pause.

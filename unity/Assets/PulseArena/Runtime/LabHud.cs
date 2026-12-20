@@ -36,6 +36,14 @@ namespace PulseArena
                         wordWrap = true, padding = new RectOffset(), richText = false,
                         clipping = TextClipping.Clip
                     };
+                if (settingsFailed)
+                {
+                    float x = (width-504)/2, y = (height-176)/2;
+                    Fill(new Rect(x,y,504,176),Panel);
+                    Text(new Rect(x+16,y+8,472,90),"Settings could not be saved. Check device storage and try again.",17,Gold);
+                    if (Button(new Rect(x+16,y+108,472,52),"Dismiss",true)) settingsFailed = false;
+                    return;
+                }
                 if (shell != Shell.None) { DrawShell(); return; }
                 if (panel == MenuPanel.Lan) { DrawLan(); return; }
                 if (screen == ScreenState.Scanning || screen == ScreenState.Active)
@@ -89,14 +97,12 @@ namespace PulseArena
             if (Button(new Rect(x,y,245,48), reducedMotion ? "Reduced motion · On" : "Reduced motion · Off"))
             {
                 reducedMotion = !reducedMotion;
-                PlayerPrefs.SetInt("reduceMotion", reducedMotion ? 1 : 0);
-                PlayerPrefs.Save();
+                WriteSettings();
             }
             if (Button(new Rect(x+259,y,245,48), highContrast ? "High contrast · On" : "High contrast · Off"))
             {
                 highContrast = !highContrast;
-                PlayerPrefs.SetInt("highContrast", highContrast ? 1 : 0);
-                PlayerPrefs.Save();
+                WriteSettings();
             }
         }
 

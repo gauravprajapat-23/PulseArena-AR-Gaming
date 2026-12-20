@@ -11,16 +11,21 @@ namespace PulseArena
         internal static readonly string[] Keys = { "kit.skin", "kit.trail", "kit.emblem" };
         internal static readonly string[][] Names = {
             new[] { "Tide", "Solar", "Lilac", "Fern", "Coral", "Glacier",
-                    "Citrine", "Indigo", "Petal", "Lime", "Copper", "Pearl" },
-            new[] { "Ribbon", "Helix", "Comet", "Beacon", "Split", "Spark", "Ripple", "Dash" },
-            new[] { "Summit", "Frost", "Aperture", "Kite", "Bloom", "Crown" }
+                    "Citrine", "Indigo", "Petal", "Lime", "Copper", "Pearl", "Vesper" },
+            new[] { "Ribbon", "Helix", "Comet", "Beacon", "Split", "Spark", "Ripple", "Dash", "Orbit" },
+            new[] { "Summit", "Frost", "Aperture", "Kite", "Bloom", "Crown", "Nova" }
+        };
+        internal static readonly int[] StarterCount = { 12,8,6 };
+        internal static readonly string[] Goals = {
+            "Finish a Target Lab round", "Clear 2 Drone Defense waves", "Defeat the Core Guardian"
         };
 
         internal static readonly Color[] Inks = {
             new Color(.28f,.88f,.82f), new Color(1,.72f,.37f), new Color(.83f,.68f,1),
             new Color(.45f,.90f,.56f), new Color(1,.56f,.57f), new Color(.51f,.83f,1),
             new Color(1,.9f,.39f), new Color(.65f,.69f,1), new Color(1,.68f,.87f),
-            new Color(.80f,.97f,.45f), new Color(1,.66f,.47f), new Color(.95f,.97f,1)
+            new Color(.80f,.97f,.45f), new Color(1,.66f,.47f), new Color(.95f,.97f,1),
+            new Color(.45f,.93f,1)
         };
 
         // Seven scanlines of seven pixels per insignia. Solid runs are batched when drawn.
@@ -30,7 +35,8 @@ namespace PulseArena
             new byte[] { 28, 50, 67, 93, 97, 38, 28 },
             new byte[] { 8, 20, 42, 93, 42, 20, 8 },
             new byte[] { 28, 20, 119, 93, 119, 20, 28 },
-            new byte[] { 8, 73, 107, 127, 62, 0, 62 }
+            new byte[] { 8, 73, 107, 127, 62, 0, 62 },
+            new byte[] { 8, 42, 28, 119, 28, 42, 8 }
         };
 
         internal static bool Valid(int slot, int id) =>
@@ -49,7 +55,9 @@ namespace PulseArena
                 case 4: return 1 + i*(5f/11f);
                 case 5: return (i*5%7);
                 case 6: return (float)(3.5 + 2.5*Math.Sin(i*1.5-phase));
-                default: return i%3 == 2 ? -1 : 1;
+                case 7: return i%3 == 2 ? -1 : 1;
+                case 8: return (float)(6*Math.Sin(Math.PI*i/11));
+                default: throw new ArgumentOutOfRangeException(nameof(style));
             }
         }
     }
@@ -57,6 +65,8 @@ namespace PulseArena
     public sealed partial class TargetLab
     {
         readonly int[] equipped = new int[3];
+        readonly bool[] earned = new bool[3];
+        bool ownershipUnavailable, equipFailed;
         int kitTab, kitPreview;
         int EquippedEmblem => equipped[2];
         string EquipmentSummary => CosmeticCatalog.Names[0][equipped[0]] + " · " +
@@ -73,26 +83,58 @@ namespace PulseArena
             kitPreview = equipped[0];
         }
 
+        // Verify unlocks only at load and after the receipt history changes. The HUD reads
+        // this snapshot. A saved selection or an edited legacy preference grants nothing.
+        void RefreshOwnership()
+        {
+            Array.Clear(earned,0,earned.Length);
+            try
+            {
+                var p = ResultStore.Summarize(Application.persistentDataPath);
+                earned[0] = p.Labs >= 1;
+                earned[1] = p.Waves >= 2;
+                earned[2] = p.Guardians >= 1;
+                ownershipUnavailable = p.Incomplete;
+            }
+            catch (Exception ex) when (StorageError(ex)) { ownershipUnavailable = true; }
+            for (int slot=0;slot<equipped.Length;slot++)
+                if (!OwnsCosmetic(slot,equipped[slot])) equipped[slot] = 0;
+            kitPreview = equipped[kitTab];
+            equipFailed = false;
+        }
+
+        bool OwnsCosmetic(int slot,int id) => CosmeticCatalog.Valid(slot,id) &&
+            (id < CosmeticCatalog.StarterCount[slot] || (id == CosmeticCatalog.StarterCount[slot] && earned[slot]));
+
+        int NextOwnedEmblem(int current)
+        {
+            int next = current+1;
+            return OwnsCosmetic(2,next) ? next : 0;
+        }
+
         void ResetCosmetics()
         {
-            for (int slot=0;slot<equipped.Length;slot++)
-            {
-                equipped[slot] = 0;
-                PlayerPrefs.SetInt(CosmeticCatalog.Keys[slot],0);
-            }
+            Array.Clear(earned,0,earned.Length);
+            ownershipUnavailable = equipFailed = false;
+            Array.Clear(equipped,0,equipped.Length);
+            foreach (string key in CosmeticCatalog.Keys) PlayerPrefs.DeleteKey(key);
             kitTab = kitPreview = 0;
             PlayerPrefs.Save();
         }
 
-        void ChooseEmblem(int index) => EquipCosmetic(2,index);
-
         bool EquipCosmetic(int slot, int id)
         {
-            if (runActive || lan != null || !CosmeticCatalog.Valid(slot,id)) return false;
+            if (runActive || lan != null || !OwnsCosmetic(slot,id)) return false;
             if (equipped[slot] == id) return true;
-            PlayerPrefs.SetInt(CosmeticCatalog.Keys[slot],id);
-            PlayerPrefs.Save();
+            int previous = equipped[slot];
             equipped[slot] = id;
+            if (!PersistGuest())
+            {
+                equipped[slot] = previous;
+                equipFailed = true;
+                return false;
+            }
+            equipFailed = false;
             if (slot == kitTab) kitPreview = id;
             return true;
         }
@@ -131,14 +173,15 @@ namespace PulseArena
             double phase = reducedMotion || lowEffects ? 0 : Now*2.5;
             for (int sign=-1; sign<=1; sign+=2)
             {
-                // One to four stepped fins with one of three rake angles.
-                int count = 1+skin%4;
+                // Vesper has an outward chevron on each side of the sight.
+                bool chevron = skin == 12;
+                int count = chevron ? 5 : 1+skin%4;
                 for (int i=0;i<count;i++)
                 {
                     float step = i-(count-1)*.5f;
-                    float dx = 32 + (skin/4-1)*step*3;
+                    float dx = chevron ? 39-Math.Abs(step)*4 : 32 + (skin/4-1)*step*3;
                     float x = at.x + (sign*dx-4)*scale;
-                    float y = at.y + (step*6-1.5f)*scale;
+                    float y = at.y + (step*(chevron ? 5 : 6)-1.5f)*scale;
                     Fill(new Rect(x-scale,y-scale,10*scale,5*scale),Navy);
                     Fill(new Rect(x,y,8*scale,3*scale),ink);
                 }
@@ -157,16 +200,17 @@ namespace PulseArena
 
         void EquipmentMenu(float x,float y)
         {
-            Text(new Rect(x+18,y+5,290,32),"Equipment",23,Color.white,true,TextAnchor.MiddleLeft);
+            Text(new Rect(x+18,y+5,290,32),"Equipment · Cosmetic only",20,Color.white,true,TextAnchor.MiddleLeft);
             Text(new Rect(x+18,y+37,292,26),EquipmentSummary,16,Soft,false,TextAnchor.MiddleLeft);
             if (Button(new Rect(x+316,y+10,105,48),"Shop")) { OpenShell(Shell.Shop); return; }
-            if (Button(new Rect(x+429,y+10,109,48),"Back")) { kitPreview = equipped[kitTab]; BackShell(); return; }
+            if (Button(new Rect(x+429,y+10,109,48),"Back")) { equipFailed = false; BackShell(); return; }
             for (int i=0;i<3;i++)
             {
                 if (Button(new Rect(x+18+i*176,y+68,168,48),CosmeticCatalog.Slots[i],kitTab==i))
                 {
                     kitTab = i;
                     kitPreview = equipped[i];
+                    equipFailed = false;
                 }
             }
             Fill(new Rect(x+18+kitTab*176,y+118,168,3),Mint);
@@ -191,15 +235,25 @@ namespace PulseArena
             }
 
             bool selected = kitPreview == equipped[kitTab];
+            bool owned = OwnsCosmetic(kitTab,kitPreview);
             Text(new Rect(x+244,y+126,294,36),items[kitPreview]+"  ·  "+(kitPreview+1)+"/"+items.Length,
                 22,Color.white,true);
-            Text(new Rect(x+244,y+164,294,24),"Owned  ·  No stat changes",16,Soft);
+            string detail = equipFailed ? "Could not save. Retry to equip." :
+                !owned ? ownershipUnavailable ? "Check missing solo results" : CosmeticCatalog.Goals[kitTab] :
+                kitPreview < CosmeticCatalog.StarterCount[kitTab] ? "Owned  ·  No stat changes" : "Earned  ·  No stat changes";
+            Text(new Rect(x+244,y+164,294,24),detail,16,owned && !equipFailed ? Soft : Gold);
             if (Button(new Rect(x+244,y+195,143,48),"Previous"))
+            {
                 kitPreview = (kitPreview+items.Length-1)%items.Length;
+                equipFailed = false;
+            }
             if (Button(new Rect(x+395,y+195,143,48),"Next"))
+            {
                 kitPreview = (kitPreview+1)%items.Length;
-            if (Button(new Rect(x+244,y+252,294,48),selected ? "Equipped" : "Equip",!selected,
-                !selected && !runActive && lan == null) && EquipCosmetic(kitTab,kitPreview) && volume > 0)
+                equipFailed = false;
+            }
+            if (Button(new Rect(x+244,y+252,294,48),!owned ? "Locked" : selected ? "Equipped" : "Equip",!selected,
+                owned && !selected && !runActive && lan == null) && EquipCosmetic(kitTab,kitPreview) && volume > 0)
             {
                 sound ??= new DefenseSound(gameObject);
                 sound.PlayEquip(volume);

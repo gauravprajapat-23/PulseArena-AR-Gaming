@@ -11,6 +11,7 @@ namespace PulseArena.Tests
     {
         void FirstVisit()
         {
+            GuestStore.Clear(root);
             PlayerPrefs.DeleteAll();
             Open(false);
             Expect("Loading your local profile");
@@ -29,6 +30,7 @@ namespace PulseArena.Tests
         [Test]
         public void StartupCanRetryMissingArtAndDoesNotTrustAnIncompleteGuest()
         {
+            GuestStore.Clear(root);
             PlayerPrefs.DeleteKey("alias");
             Resources.Missing = true;
             try
@@ -211,7 +213,7 @@ namespace PulseArena.Tests
             Check();
             foreach (var action in new[] { "I’m 18 or older","Save guest","Allow camera","Continue",
                 "Space is clear","Enter arena","Settings","High contrast · Off","Help & privacy",
-                "Reset data","Cancel","Back","Back","Progress","Milestones","Back","Equipment",
+                "Reset data","Cancel","Back","Back","Progress","Daily missions","Back","Milestones","Back","Equipment",
                 "Shop","Back","Back","Back","Play Together","Create room","Team Reactor",
                 "Name · Orbit","Limit · 4","Back","Join room","Back","Back","Play Solo",
                 "Guided defense","Gear · Tide","Back","I’m 18+ and ready" })

@@ -1,6 +1,6 @@
 # Native Android build baseline
 
-AR-P00-03 through AR-P06 · 20 December 2026
+AR-P00-03 through AR-P07 · 20 December 2026
 
 Open this directory as a Unity project. Follow [the Android setup guide](SETUP.md) to generate the scene and build a development APK. The project includes the runtime, tests, shader, player settings, package manifest and Editor setup. The first licensed Editor run must still resolve packages, generate the lock and validate the Android build.
 
@@ -26,6 +26,8 @@ The same scene includes [Drone Defense, Guided defense and Core Guardian](DEFENS
 [LAN Sprint](LAN.md) runs in this scene under **Play Together**. It adds private TCP rooms, optional UDP discovery and a host-controlled score. Each participant uses a separate local anchor. The [host evidence](../docs/qa/evidence/AR-P04.md) covers loopback and simulated delays.
 
 [Shared tabletop modes](SHARED_AR.md) add manual common-reference calibration, synchronized match revisions, a two-player gate duel, a three-round circuit and cooperative reactor defense. See the [AR-P05 report](../docs/qa/evidence/AR-P05.md) for simulation limits.
+
+See [local progression](PROGRESSION.md) for guest migration, daily and lifetime claims, cosmetic unlocks, recovery and privacy controls.
 
 ## Target Lab scoring and replay
 

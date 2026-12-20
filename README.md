@@ -12,6 +12,10 @@ The [native Android project](unity/README.md) uses Unity, AR Foundation and ARCo
 
 **Play Together** requires PA3 on all phones and offers [Pulse Duel, Arena Circuit and Team Reactor](unity/SHARED_AR.md) on a shared table using an [A4 marker](unity/SharedMarker.svg). [LAN Sprint](unity/LAN.md) keeps separate placements. Use trusted private Wi-Fi. [Host verification](docs/qa/evidence/AR-P05.md) covers synthetic tracking and local sockets. Handset validation remains pending.
 
+## Offline progress
+
+Choose **Home → Progress** to claim daily missions and lifetime milestones. Saved solo rounds also unlock Vesper, Orbit and Nova automatically. The [progression guide](unity/PROGRESSION.md) explains credit values, migration, recovery and confirmed reset. [AR-P07 host verification](docs/qa/evidence/AR-P07.md) is complete. G4 still requires device evidence.
+
 ## Build and test native Target Lab
 
 1. Open the repository’s **unity** folder in Unity 6000.3.30f1 with Android Build Support. Switch to Android, then choose **Pulse Arena → Configure Android**. This creates the playable scene and sets up the mobile renderer.
@@ -77,4 +81,4 @@ With the .NET 8 SDK, run the native rules, simulated AR lifecycle and LAN checks
 dotnet run --project tests/host -- --noresult --workers=0
 ~~~
 
-The host suites exercise game logic, simulated XR states and a mock USB device. Only the [physical Android trial](docs/qa/ANDROID_TRIAL.md) can establish camera behavior and spatial stability.
+With Playwright and Chromium installed, run `node prototype/interface/audit.cjs` for the separate 30-screen walkthrough. The host suites exercise game logic, simulated XR states and a mock USB device. Only the [physical Android trial](docs/qa/ANDROID_TRIAL.md) can establish camera behavior and spatial stability.

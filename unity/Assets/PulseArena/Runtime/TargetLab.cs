@@ -17,6 +17,7 @@ namespace PulseArena
         bool reducedMotion, highContrast, locked, runActive;
         ResultStore store;
         MatchReceipt latest, defenseLatest;
+        DateTime finishedOn;
         bool saveFailed, historyWarning, repeatLast;
         string message, feedback;
         long presentedId = -1;
@@ -30,10 +31,11 @@ namespace PulseArena
             room = gameObject.AddComponent<RoomProvider>();
             InitializeShell();
             TryLoadArt();
-            volume = PlayerPrefs.GetInt("cueVolume", 2);
-            haptics = PlayerPrefs.GetInt("damageHaptics", 0) == 1;
-            reducedMotion = PlayerPrefs.GetInt("reduceMotion", 0) == 1;
-            highContrast = PlayerPrefs.GetInt("highContrast", 0) == 1;
+        }
+
+        void LoadLatestRound()
+        {
+            latest = null;
             try
             {
                 latest = Results.Latest();
@@ -44,27 +46,30 @@ namespace PulseArena
 
         ResultStore Results => store ??= new ResultStore(Path.Combine(Application.persistentDataPath, "target-lab"));
         static bool StorageError(Exception e) => e is IOException || e is InvalidDataException ||
-            e is UnauthorizedAccessException || e is System.Security.SecurityException;
+            e is NotSupportedException || e is UnauthorizedAccessException || e is System.Security.SecurityException;
 
         ResultStore DefenseStore => new ResultStore(Path.Combine(Application.persistentDataPath,
             mode == SoloMode.Guardian ? "guardian" : "defense"));
 
         void SaveResult()
         {
+            // A failed write retried after midnight still belongs to the day of play.
+            if (!saveFailed) finishedOn = DateTime.Today;
             try
             {
                 if (Defending)
                 {
-                    DefenseStore.Save(defense.Receipt);
+                    DefenseStore.Save(defense.Receipt,finishedOn);
                     defenseLatest = defense.Receipt;
                 }
                 else
                 {
-                    Results.Save(round.Receipt);
+                    Results.Save(round.Receipt,finishedOn);
                     latest = round.Receipt;
                     historyWarning = false;
                 }
                 saveFailed = false;
+                RefreshOwnership();
             }
             catch (Exception ex) when (StorageError(ex)) { saveFailed = true; }
         }
@@ -104,6 +109,11 @@ namespace PulseArena
 
         void Update()
         {
+            if (settingsFailed)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) settingsFailed = false;
+                return;
+            }
             if (shell != Shell.None) { UpdateShell(); return; }
             if (panel == MenuPanel.Lan) { UpdateLan(); return; }
             if (Input.GetKeyDown(KeyCode.Escape))

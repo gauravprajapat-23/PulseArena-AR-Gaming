@@ -12,7 +12,7 @@ namespace PulseArena
     public sealed partial class TargetLab
     {
         enum Shell { None, Launch, Welcome, Guest, Permission, Compatibility, Safety, Home,
-            Progress, Equipment, Shop, Settings, Help, Practice }
+            Progress, Equipment, Shop, Settings, Help, Practice, Recovery }
         Shell shell;
         readonly Stack<Shell> route = new Stack<Shell>();
         static readonly Color Edge = new Color(.46f,.54f,.63f);
@@ -28,14 +28,7 @@ namespace PulseArena
         {
             shell = Shell.Launch;
             launchTime = Now;
-            LoadCosmetics();
-            alias = PlayerPrefs.GetString("alias");
-            onboarded = PlayerPrefs.GetInt("safety.v1",0)==1 && ValidAlias(alias) &&
-                Guid.TryParseExact(PlayerPrefs.GetString("guestId"),"N",out _);
-            if (!ValidAlias(alias)) alias = "Pilot";
-            practiceOnly = PlayerPrefs.GetInt("practiceOnly",0)==1;
-            reducedFlash = PlayerPrefs.GetInt("reducedFlash",1)==1;
-            lowEffects = PlayerPrefs.GetInt("lowEffects",0)==1;
+            RestoreGuest();
         }
 
         void TryLoadArt()
@@ -50,7 +43,6 @@ namespace PulseArena
             foreach (string key in new[] { "alias", "guestId", "safety.v1", "practiceOnly", "cueVolume",
                 "damageHaptics", "reduceMotion", "highContrast", "reducedFlash", "lowEffects" })
                 PlayerPrefs.DeleteKey(key);
-            PlayerPrefs.Save();
             ResetCosmetics();
             store = null;
             latest = defenseLatest = null;
@@ -99,7 +91,7 @@ namespace PulseArena
             if (next == Shell.Guest)
             {
                 adult = onboarded;
-                draft = ValidAlias(alias) ? alias : "Pilot";
+                draft = GuestData.ValidAlias(alias) ? alias : "Pilot";
                 draftIcon = EquippedEmblem;
             }
             if (next == Shell.Permission && AndroidRoomServices.CameraAllowed) permissionDenied = false;
@@ -120,18 +112,6 @@ namespace PulseArena
             if (shell == Shell.Compatibility) CheckDevice(false);
         }
 
-        static bool ValidAlias(string name)
-        {
-            if (name == null || name.Length < 2 || name.Length > 16 || name.Trim()!=name) return false;
-            bool letter = false;
-            foreach (char c in name)
-            {
-                if (char.IsLetterOrDigit(c)) letter = true;
-                else if (c != ' ' && c != '-' && c != '_') return false;
-            }
-            return letter;
-        }
-
         void UpdateShell()
         {
             if (shell == Shell.Launch && Now-launchTime >= .3 && art != null)
@@ -142,7 +122,12 @@ namespace PulseArena
                 requestId++;
                 setupHint = "Setup timed out. Retry or use screen practice.";
             }
-            if (Input.GetKeyDown(KeyCode.Escape)) BackShell();
+            RefreshMissionDay();
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (shell == Shell.Recovery && recoveryConfirmation) recoveryConfirmation = false;
+                else BackShell();
+            }
         }
 
         void AskCamera()
@@ -214,11 +199,16 @@ namespace PulseArena
 
         void ConfirmSafety()
         {
+            bool previousMode = practiceOnly, previousSafety = onboarded;
             practiceOnly = pendingPractice;
             onboarded = true;
-            PlayerPrefs.SetInt("safety.v1",1);
-            PlayerPrefs.SetInt("practiceOnly",practiceOnly ? 1 : 0);
-            PlayerPrefs.Save();
+            if (!PersistGuest())
+            {
+                practiceOnly = previousMode;
+                onboarded = previousSafety;
+                setupHint = "Could not save your choice. Check storage and retry.";
+                return;
+            }
             ReturnToHome();
             if (practiceOnly) OpenShell(Shell.Practice);
         }
@@ -247,6 +237,7 @@ namespace PulseArena
             Rounded(new Rect(x,y,556,316),Panel);
             Fill(new Rect(x+20,y,96,4),Mint);
             Fill(new Rect(x+120,y,24,4),VioletInk);
+            if (shell == Shell.Recovery) { RecoveryMenu(x,y); return; }
             if (IsProfilePage(shell)) { ProfileMenu(x,y); return; }
             if (shell == Shell.Equipment) { EquipmentMenu(x,y); return; }
             if (shell == Shell.Home) { HomePage(x,y); return; }
@@ -280,18 +271,14 @@ namespace PulseArena
                 Text(new Rect(x+22,y+63,510,40),"Local alias · 2–16 letters or digits, spaces, hyphens or _",16,Soft);
                 draft = Field(new Rect(x+22,y+107,254,50),draft,16);
                 DrawEmblem(new Rect(x+290,y+107,50,50),draftIcon);
-                if (Button(new Rect(x+348,y+107,188,50),"Next emblem")) draftIcon = (draftIcon+1)%6;
-                Text(new Rect(x+22,y+163,510,67),!ValidAlias(draft) ? "Choose a valid alias." :
+                if (Button(new Rect(x+348,y+107,188,50),"Next emblem")) draftIcon = NextOwnedEmblem(draftIcon);
+                Text(new Rect(x+22,y+163,510,67),!GuestData.ValidAlias(draft) ? "Choose a valid alias." : setupHint.Length > 0 ? setupHint :
                     "For adults only. Your alias stays on this device.",16,Gold);
                 if (Button(new Rect(x+22,y+241,252,54),adult ? "18+ confirmed" : "I’m 18 or older",adult))
                     adult = !adult;
-                if (Button(new Rect(x+284,y+241,252,54),"Save guest",true,adult && ValidAlias(draft)))
+                if (Button(new Rect(x+284,y+241,252,54),"Save guest",true,adult && GuestData.ValidAlias(draft)))
                 {
-                    PlayerPrefs.SetString("alias",alias=draft);
-                    if (!Guid.TryParseExact(PlayerPrefs.GetString("guestId"),"N",out _))
-                        PlayerPrefs.SetString("guestId",Guid.NewGuid().ToString("N"));
-                    ChooseEmblem(draftIcon);
-                    PlayerPrefs.Save();
+                    if (!SaveGuestDraft()) return;
                     if (onboarded) BackShell();
                     else OpenShell(Shell.Permission);
                 }
@@ -300,7 +287,7 @@ namespace PulseArena
             if (shell == Shell.Safety)
             {
                 Text(new Rect(x+22,y+65,512,96),
-                    "Stay in one spot in a clear private space. Keep people out of the camera view. Aim only at virtual objects. Pause if the table shifts or you feel uncomfortable.",17,Soft);
+                    setupHint.Length > 0 ? setupHint : "Stay in one spot in a clear private space. Keep people out of the camera view. Aim only at virtual objects. Pause if the table shifts or you feel uncomfortable.",17,Soft);
                 Accessibility(x+22,y+168);
                 if (Button(new Rect(x+22,y+240,252,54),clearSpace ? "Space checked" : "Space is clear",clearSpace))
                     clearSpace = !clearSpace;

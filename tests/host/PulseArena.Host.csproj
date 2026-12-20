@@ -14,6 +14,9 @@
     <Compile Include="$(PulseArenaAssets)/Runtime/Rules/DroneShape.cs" Link="Runtime/DroneShape.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/DefenseController.cs" Link="Runtime/DefenseController.cs" />
     <Compile Include="$(PulseArenaAssets)/Tests/Editor/DefenseTests.cs" Link="Tests/DefenseTests.cs" />
+    <Compile Include="$(PulseArenaAssets)/Runtime/GuestController.cs" Link="Runtime/GuestController.cs" />
+    <Compile Include="$(PulseArenaAssets)/Runtime/Rules/GuestStore.cs" Link="Runtime/GuestStore.cs" />
+    <Compile Include="$(PulseArenaAssets)/Runtime/Rules/RewardLedger.cs" Link="Runtime/RewardLedger.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/ArenaShell.cs" Link="Runtime/ArenaShell.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Cosmetics.cs" Link="Runtime/Cosmetics.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/ProfileViews.cs" Link="Runtime/ProfileViews.cs" />

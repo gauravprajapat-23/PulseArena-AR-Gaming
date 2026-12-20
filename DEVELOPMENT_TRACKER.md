@@ -1,5 +1,5 @@
 # Pulse Arena AR — Development Tracker
-**Version 1.7 · 20 December 2026 · AR-P06 host verification complete · G1–G4 open**
+**Version 1.8 · 20 December 2026 · AR-P07 host verification complete · G1–G4 open**
 
 ## Execution rules
 - Attach evidence before closing a task. Use [verification gates](docs/qa/GATES.md) and the [run template](docs/qa/RECORD.md).
@@ -9,8 +9,8 @@
 - Keep CI, deployment, store publishing and paid services disabled until explicitly approved.
 
 ## Summary
-- Tasks: 79 across 11 phases. 5 verified, 39 host verified, 7 implemented awaiting verification, 2 blocked, 24 not started and 2 deferred.
-- All eight [AR-P02](docs/qa/evidence/AR-P02.md), seven [AR-P03](docs/qa/evidence/AR-P03.md), eight [AR-P04](docs/qa/evidence/AR-P04.md), seven [AR-P05](docs/qa/evidence/AR-P05.md) and nine [AR-P06](docs/qa/evidence/AR-P06.md) tasks have host evidence. The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
+- Tasks: 79 across 11 phases. 5 verified, 45 host verified, 7 implemented awaiting verification, 2 blocked, 18 not started and 2 deferred.
+- All eight [AR-P02](docs/qa/evidence/AR-P02.md), seven [AR-P03](docs/qa/evidence/AR-P03.md), eight [AR-P04](docs/qa/evidence/AR-P04.md), seven [AR-P05](docs/qa/evidence/AR-P05.md), nine [AR-P06](docs/qa/evidence/AR-P06.md) and six [AR-P07](docs/qa/evidence/AR-P07.md) tasks have host evidence. The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
 
 | Phase | Name | Tasks | Status |
 |---|---|---:|---|
@@ -21,7 +21,7 @@
 | AR-P04 | LAN and private rooms | 8 | HOST VERIFIED |
 | AR-P05 | Shared AR and local multiplayer modes | 7 | HOST VERIFIED |
 | AR-P06 | UI/UX and content production | 9 | HOST VERIFIED |
-| AR-P07 | Progression and offline persistence | 6 | NOT STARTED |
+| AR-P07 | Progression and offline persistence | 6 | HOST VERIFIED |
 | AR-P08 | Commercial monetization and optional online planning | 7 | NOT STARTED |
 | AR-P09 | Safety, security and device QA | 8 | NOT STARTED |
 | AR-P10 | Release preparation | 5 | NOT STARTED |
@@ -110,12 +110,12 @@
 ## AR-P07 — Progression and offline persistence
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
 |---|---|---|---|---|
-| AR-P07-01 | Versioned saves and guest identity | AR-P02-07 | Atomic writes, migration and corruption recovery tests | NOT STARTED |
-| AR-P07-02 | XP and deterministic credit receipts | AR-P07-01 | Duplicate and interrupted reward writes tested | NOT STARTED |
-| AR-P07-03 | Inventory, cosmetic unlocks and equip | AR-P07-02, AR-P06-08 | Ownership persisted, mid-match equip blocked | NOT STARTED |
-| AR-P07-04 | Daily missions and achievements | AR-P07-02 | Offline date handling local only; no duplicate claims | NOT STARTED |
-| AR-P07-05 | Data reset and privacy controls | AR-P07-01, AR-P06-07 | Confirmed reset removes intended local records; reinitialize safely | NOT STARTED |
-| AR-P07-06 | G4 UI/content/progression acceptance | AR-P07-03, AR-P07-04, AR-P07-05, AR-P06-09 | Screen matrix, offline persistence and unlock regression passes | NOT STARTED |
+| AR-P07-01 | Versioned saves and guest identity | AR-P02-07 | [Evidence](docs/qa/evidence/AR-P07.md) · Versioned guest migration, staged publication and backup recovery passed. | HOST VERIFIED |
+| AR-P07-02 | XP and deterministic credit receipts | AR-P07-01 | [Evidence](docs/qa/evidence/AR-P07.md) · XP and credit totals survived parallel retries and interrupted writes. | HOST VERIFIED |
+| AR-P07-03 | Inventory, cosmetic unlocks and equip | AR-P07-02, AR-P06-08 | [Evidence](docs/qa/evidence/AR-P07.md) · 26 starter items and three earned cosmetics passed ownership and equip checks. | HOST VERIFIED |
+| AR-P07-04 | Daily missions and achievements | AR-P07-02 | [Evidence](docs/qa/evidence/AR-P07.md) · Two daily missions and three milestones passed rollover and duplicate claim tests. | HOST VERIFIED |
+| AR-P07-05 | Data reset and privacy controls | AR-P07-01, AR-P06-07 | [Evidence](docs/qa/evidence/AR-P07.md) · Confirmed reset, cancellation, restart and unrelated data preservation passed. | HOST VERIFIED |
+| AR-P07-06 | G4 UI/content/progression acceptance | AR-P07-03, AR-P07-04, AR-P07-05, AR-P06-09 | [Evidence](docs/qa/evidence/AR-P07.md) · All 30 prototype views, native host flows and persistence regressions passed. G4 device approval remains pending. | HOST VERIFIED |
 
 ## AR-P08 — Commercial monetization and optional online planning
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
@@ -156,7 +156,7 @@
 | G1 | [Physical AR prototype validation](docs/qa/evidence/G1.md) requires Android hardware | BLOCKED |
 | G2 | [Three solo modes passed host checks](docs/qa/evidence/AR-P03.md). Physical acceptance and performance pending | IN PROGRESS |
 | G3 | [LAN](docs/qa/evidence/AR-P04.md) and [shared-mode host runs](docs/qa/evidence/AR-P05.md) recorded. Physical calibration, drift and network checks pending | IN PROGRESS |
-| G4 | [UI and content checks](docs/qa/evidence/AR-P06.md) passed on host. Progression, recovery and physical checks remain | IN PROGRESS |
+| G4 | [UI and content checks](docs/qa/evidence/AR-P06.md) passed on host. [Progression and recovery](docs/qa/evidence/AR-P07.md) passed on host. Device checks pending | IN PROGRESS |
 | G5 | Release candidate acceptance | NOT STARTED |
 
 ## Evidence log
@@ -170,6 +170,7 @@
 | 19 December 2026 | AR-P04-01 through AR-P04-08 | Linux, loopback TCP and UDP, simulated delay and XR | 115 C#, 11 Python and 15 JavaScript tests passed | [LAN evidence](docs/qa/evidence/AR-P04.md) |
 | 19 December 2026 | AR-P05-01 through AR-P05-07 | Linux, synthetic marker observations, TCP loopback and simulated networks | 145 C#, 11 Python and 15 JavaScript tests passed. G3 remains open | [Shared AR evidence](docs/qa/evidence/AR-P05.md) |
 | 20 December 2026 | AR-P06-01 through AR-P06-09 | Linux, simulated Unity, loopback sockets and Chromium | 170 C#, 11 Python, 15 JavaScript and 120 browser layouts passed. G4 remains open | [Interface evidence](docs/qa/evidence/AR-P06.md) |
+| 20 December 2026 | AR-P07-01 through AR-P07-06 | Linux, temporary files, simulated Unity, loopback and Chromium | 210 C#, 11 Python, 15 JavaScript and 120 browser layouts passed. G4 remains open | [Progression evidence](docs/qa/evidence/AR-P07.md) |
 
 ## Outstanding validation
 
@@ -177,4 +178,4 @@ The Unity import, Android build and physical tests remain pending. G1 requires t
 
 G3 requires the [physical network and alignment matrix](docs/qa/evidence/AR-P05.md). Retest three-player Circuit and Reactor under packet loss. [Shared play](unity/SHARED_AR.md) uses a common printed reference. [LAN Sprint](unity/LAN.md) retains independent placements.
 
-G4 requires the [native screen and content checks](docs/qa/evidence/AR-P06.md) on hardware and AR-P07 persistence, unlock and recovery evidence.
+G4 requires the [native screen and content checks](docs/qa/evidence/AR-P06.md) and [persistence, unlock and recovery checks](docs/qa/evidence/AR-P07.md) on hardware.

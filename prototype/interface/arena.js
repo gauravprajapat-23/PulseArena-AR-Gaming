@@ -8,7 +8,8 @@ const defaults = () => ({
   name:'Vega',badge:'Summit',mode:12,online:'Arena Circuit',team:'Sun',host:true,aligned:false,ready:false,
   stable:false,step:0,hits:0,score:0,active:12,practice:false,joined:false,launcher:false,
   options:{'High contrast':false,'Reduced motion':true,'Low flash':true,'Haptics':false,'Sound':true},
-  gear:'Tide',claim:false,room:'Orbit Lab',slot:0
+  gear:'Tide',trail:'Ribbon',room:'Orbit Lab',slot:0,
+  played:new Set(),claims:new Set(),milestones:false,xp:0,credits:0,receipt:0
 });
 let state=defaults(), page, timer, actions=[], backTo=7, privacyFrom=2, equipFrom=7, pausedFrom=12;
 const esc = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -59,7 +60,7 @@ function gem(hue=0){
 }
 const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
 function art(){
-  const hue=state.gear==='Solar'?-124:state.gear==='Lilac'?72:0;
+  const hue=state.gear==='Solar'?-124:state.gear==='Lilac'?72:state.gear==='Vesper'?35:0;
   return `<div class="bay"><svg role="img" aria-label="A cyan crystal over a violet mountain basin" viewBox="0 0 520 430" preserveAspectRatio="xMidYMid slice">
   <defs>
     <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#11182d"/><stop offset=".45" stop-color="#353579"/><stop offset=".66" stop-color="#b884ac"/><stop offset="1" stop-color="#171d45"/></linearGradient>
@@ -115,7 +116,14 @@ function lockTarget(){
   if(page===11 && state.hits===3) return warn('Select Phase Guard to protect the reactor.');
   state.hits++;
   state.score+=100;
-  if(page!==11 && state.hits===3) return go(25);
+  if(page!==11 && state.hits===3){
+    if(demoAwards[page] && !(page===12 && state.practice)){
+      const [xp,credits]=demoAwards[page];
+      state.played.add(page);
+      state.xp+=xp;state.credits+=credits;state.receipt++;
+    }
+    return go(25);
+  }
   go(page);
 }
 function battle(n){
@@ -154,6 +162,35 @@ function battle(n){
       ([11,13,14,22].includes(n)?button('Phase Guard',support):'')+primary('Pulse',fire)}
     </div></section>`;
 }
+// This tab simulates completed sessions for the design walkthrough. The Unity
+// client derives the same goals from saved rounds, including actual wave counts.
+const demoAwards={12:[130,13],13:[260,20],14:[280,19]};
+function demoLevel(){
+  let xp=state.xp,level=1,goal=250;
+  while(level<20&&xp>=goal){xp-=goal;level++;goal+=100}
+  return {level,xp,goal};
+}
+function demoProgress(){
+  const s=state,{level,xp,goal}=demoLevel();
+  const tasks=s.milestones?
+    [[12,'First Target Lab',15],[13,'Defense veteran',20],[14,'Defeat the Guardian',30]]:
+    [[12,'Finish Target Lab',20],[13,'Clear two defense waves',25]];
+  const goals=tasks.map(([mode,title,reward])=>{
+    const id=(s.milestones?'once':'day')+mode;
+    const claimed=s.claims.has(id);
+    const ready=s.played.has(mode);
+    const label=claimed?'Claimed +'+reward:'Claim +'+reward;
+    return '<div class="line"><b>'+title+'</b>'+(ready?primary(label,()=>{
+      if(!s.claims.has(id)){s.claims.add(id);s.credits+=reward}
+      go(26);
+    },!claimed):button('Play '+titles[mode-1],()=>s.practice?go(4):start(mode)))+'</div>';
+  });
+  return panel('Progress',s.credits+' local credits · Demo resets on reload',
+    '<div class="line"><div class="ring">Lv '+level+'</div><div>'+(level===20?'Level cap reached':
+    xp+' / '+goal+' XP<progress aria-label="Level progress" value="'+xp+'" max="'+goal+'"></progress>')+'</div></div>'+
+    row(choice('Daily missions',!s.milestones,set('milestones',false)),choice('Milestones',s.milestones,set('milestones',true)))+
+    goals.join('')+button('Equipment',()=>{equipFrom=26;go(27)}),7,'Local guest');
+}
 function view(n){
   const s=state, title=titles[n-1], name=esc(s.name), group='Private LAN';
   const info=(lead,body,back=7,section)=>panel(title,lead,body,back,section);
@@ -190,7 +227,7 @@ function view(n){
     case 6:return info('Use a clear private space. Stay seated or standing in one spot. Only aim at virtual objects.',
       '<label class="check"><input type="checkbox" id="safe">My space is clear and I have permission</label>'+
       row(options(['Reduced motion']),options(['Low flash']))+primary('Enter arena',()=>$('#safe').checked?go(7):warn('Confirm your play area is safe first.')),2);
-    case 7:return panel('Welcome, '+name,s.badge+' · Level 4 · '+(s.practice?'Screen practice':'Offline guest'),
+    case 7:return panel('Welcome, '+name,s.badge+' · Level '+demoLevel().level+' · '+(s.practice?'Screen practice':'Offline guest'),
       (s.practice?primary('Screen practice',()=>{s.score=s.hits=0;go(12)})+button('Set up AR',4):
       primary('Play solo',8)+button('Play together',15))+row(button('Progress',26),button('Equipment',equip),button('Settings',29)),null,'Home  /  Local profile');
     case 8:return info('One player · Offline',[12,13,14,11].map(k=>card(titles[k-1],missions[k],()=>start(k))).join(''));
@@ -226,15 +263,17 @@ function view(n){
     case 25:
       if(s.practice&&s.active===12)return info('Practice complete · No rewards',
         row(primary('Replay',()=>{s.score=s.hits=0;go(12)}),button('Home',7)));
+      const [gain,bonus]=demoAwards[s.active]||[0,0];
       return info((s.active>=21?'Team contribution · Nova 200':'Training complete · 100% accuracy'),
-      '<div class="line"><b class="metric">'+(s.score||300)+' pts</b><span>'+(s.active>=21?'Room scores only':'+130 XP · +13 credits')+'</span></div>'+
-      p(s.active>=21?'No solo rewards':'Sample receipt #041 · Saved once')+row(primary('Replay',()=>{s.score=s.hits=0;s.stable=false;if(s.active>=21)join(s.host);else go(10)}),button('Home',7))+button('Progress',26));
-    case 26:return info('Local progress · '+(s.claim?233:213)+' credits',
-      '<div class="line"><div class="ring">Lv 4</div><div>760 / 1,000 XP<progress aria-label="Level progress" value="760" max="1000"></progress></div></div>'+
-      p('First light · Three targets tagged')+primary(s.claim?'Reward claimed':'Claim 20 credits',set('claim',true),!s.claim)+button('Equipment',equip));
-    case 27:return info('Prism emitter · Select a skin to equip and preview.',
+      '<div class="line"><b class="metric">'+(s.score||300)+' pts</b><span>'+(s.active>=21?'Room scores only':'+'+gain+' XP · +'+bonus+' credits')+'</span></div>'+
+      p(s.active>=21?'No solo rewards':s.receipt?'Demo round '+s.receipt+' · Counted once':'Sample result · Play to earn credits')+row(primary('Replay',()=>{s.score=s.hits=0;s.stable=false;if(s.active>=21)join(s.host);else go(10)}),button('Home',7))+button('Progress',26));
+    case 26:return demoProgress();
+    case 27:return info('Cosmetic only · Pick a style to equip.',
       row(...['Tide','Solar','Lilac'].map(g=>choice(g,s.gear===g,set('gear',g))))+
-      notice('Equipped · '+s.gear+' / Ribbon trail / '+s.badge)+button('Aurora · Locked',28)+button('Shop',28),equipFrom);
+      notice('Equipped · '+s.gear+' / '+s.trail+' / '+s.badge)+
+      [[12,'Vesper','gear','Finish Target Lab'],[13,'Orbit','trail','Clear two defense waves'],[14,'Nova','badge','Defeat the Guardian']]
+        .map(([mode,item,key,goal])=>s.played.has(mode)?choice(item+' · Earned',s[key]===item,set(key,item)):
+          button(item+' · Locked · '+goal,()=>s.practice?go(4):start(mode))).join('')+button('Shop',28),equipFrom);
     case 28:return info('Purchases unavailable offline. Try the cancellation flow with a fictional price.',
       card('Aurora · ₹99 sample','Cosmetic only · No real payment',()=>ask('Sample checkout','This design preview cannot charge you.',primary('Cancel purchase',()=>ask('Purchase cancelled','No credits deducted. Your equipment is unchanged.',primary('Done',27)))))+
       button('Restore purchases',()=>warn('Billing unavailable in this demo.'))+button('Home',7),27);
