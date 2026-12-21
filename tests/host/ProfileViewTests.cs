@@ -77,10 +77,11 @@ namespace PulseArena.Tests
             SaveSoloExamples();
             ReturnHome();
             Tap("Settings");
+            Tap("Haptics · Off");
             Tap("Graphics · Standard");
+            Expect("Haptics · Muted");
             Tap("Low flash · On");
             Tap("Sound · 2/3");
-            Tap("Haptics · Off");
             Tap("Reduced motion · Off");
             Expect("Haptics · Muted");
             Open();

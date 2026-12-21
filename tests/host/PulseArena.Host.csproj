@@ -34,6 +34,7 @@
     <Compile Include="$(PulseArenaAssets)/Runtime/LanController.cs" Link="Runtime/LanController.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Lan/LanRoom.cs" Link="Runtime/LanRoom.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/DefenseSound.cs" Link="Runtime/DefenseSound.cs" />
+    <Compile Include="$(PulseArenaAssets)/Runtime/PerformanceTrial.cs" Link="Runtime/PerformanceTrial.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/TrialLog.cs" Link="Runtime/TrialLog.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Rules/LabRound.cs" Link="Runtime/LabRound.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Rules/ResultStore.cs" Link="Runtime/ResultStore.cs" />

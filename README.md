@@ -20,6 +20,10 @@ Choose **Home → Progress** to claim daily missions and lifetime milestones. Sa
 
 [AR-P08 host checks](docs/qa/evidence/AR-P08.md) cover the [India test shop](docs/MONETIZATION.md), offline ownership, opt-in ads and [online feasibility model](docs/ONLINE_PLAN.md). The default Unity project keeps billing and ads disabled. Try **Shop** in the local browser prototype to simulate approval, cancellation, pending payment and restore. No online service is deployed.
 
+## Safety and QA
+
+The [AR-P09 regression report](docs/qa/evidence/AR-P09.md) covers safety, LAN, privacy, accessibility, optional commerce and 20 sequential matches on the host. The [device matrix](docs/qa/DEVICE_REGRESSION.md) and [performance protocol](docs/qa/PERFORMANCE.md) are ready for later hardware testing. Three-player Circuit and Reactor still exceed the LAN latency target in the simulated retry case.
+
 ## Build and test native Target Lab
 
 1. Open the repository’s **unity** folder in Unity 6000.3.30f1 with Android Build Support. Switch to Android, then choose **Pulse Arena → Configure Android**. This creates the playable scene and sets up the mobile renderer.

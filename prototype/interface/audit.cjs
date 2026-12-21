@@ -38,26 +38,58 @@ const path = require('node:path');
       assert.ok(ratios.text>=4.5 && ratios.edge>=3);
     }
     await page.reload();
-    for (const [width,height] of [[360,800],[800,360],[1024,768],[1280,800]]) {
-      await page.setViewportSize({width,height});
-      for(let n=1;n<=30;n++){
-        await show(n);
-        const result=await page.evaluate(()=>{
-          const issues=[];
-          if(document.documentElement.scrollWidth>innerWidth) issues.push('horizontal overflow');
-          if(document.querySelector('.arena')&&document.documentElement.scrollHeight>innerHeight) issues.push('HUD overflow');
-          for(const el of document.querySelectorAll('header select,main button,main input,main label.check')){
-            const rect=el.getBoundingClientRect();
-            if(el.type==='checkbox')continue;
-            if(rect.height<48||rect.width<48||rect.right>innerWidth+1||rect.left<0||
-              el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1) issues.push(el.innerText||el.id||el.outerHTML.slice(0,48));
-          }
-          return issues;
-        });
-        if(result.length) failures.push([width,n,result]);
-        if(process.env.PREVIEW && [2,7,12,18,27].includes(n))await page.screenshot({path:process.env.PREVIEW+'-'+width+'-'+n+'.png'});
+    await show(29);
+    assert.ok(await page.getByRole('button',{name:'Haptics · Muted'}).isDisabled());
+    await tap('Reduced motion · On');
+    await tap('Haptics · Off');
+    await tap('Reduced motion · Off');
+    assert.ok(await page.getByRole('button',{name:'Haptics · Muted'}).isDisabled());
+    await tap('Reduced motion · On');
+    assert.ok(await page.getByRole('button',{name:'Haptics · On'}).isVisible());
+    await tap('Defaults');
+    await show(6);
+    await page.check('#safe');
+    await tap('Low flash · On');
+    assert.ok(await page.isChecked('#safe'));
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.option),'Low flash');
+    await page.keyboard.press('Space');
+    assert.ok(await page.evaluate(()=>document.body.classList.contains('low-flash')));
+    await show(20);
+    assert.ok(await page.locator('main [aria-pressed=true]').evaluate(el=>
+      getComputedStyle(el,'::before').borderBottomWidth==='3px'));
+    await show(14);
+    await page.getByRole('status').filter({hasText:'Phase 2 · Shield open'}).waitFor();
+    const trigger=page.getByRole('button',{name:'Pulse',exact:true});
+    await trigger.hover();
+    await page.mouse.down();
+    assert.equal(await trigger.evaluate(el=>getComputedStyle(el).transform),'none');
+    await page.mouse.up();
+    await page.reload();
+    for (const enhanced of [false,true]) {
+      if(enhanced){await show(29);await tap('High contrast · Off')}
+      assert.equal(await page.evaluate(()=>document.body.classList.contains('contrast')),enhanced);
+      for (const [width,height] of [[360,800],[800,360],[1024,768],[1280,800]]) {
+        await page.setViewportSize({width,height});
+        for(let n=1;n<=30;n++){
+          await show(n);
+          const result=await page.evaluate(()=>{
+            const issues=[];
+            if(document.documentElement.scrollWidth>innerWidth) issues.push('horizontal overflow');
+            if(document.querySelector('.arena')&&document.documentElement.scrollHeight>innerHeight) issues.push('HUD overflow');
+            for(const el of document.querySelectorAll('header select,main button,main input,main label.check')){
+              const rect=el.getBoundingClientRect();
+              if(el.type==='checkbox')continue;
+              if(rect.height<48||rect.width<48||rect.right>innerWidth+1||rect.left<0||
+                el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1) issues.push(el.innerText||el.id||el.outerHTML.slice(0,48));
+            }
+            return issues;
+          });
+          if(result.length) failures.push([enhanced,width,n,result]);
+          if(!enhanced && process.env.PREVIEW && [2,7,12,18,27].includes(n))await page.screenshot({path:process.env.PREVIEW+'-'+width+'-'+n+'.png'});
+        }
       }
     }
+    await page.reload();
     console.log('Geometry findings',failures);
     await show(1);await tap('Test startup error');await tap('Retry');
     await page.getByRole('button',{name:'Play as guest →'}).waitFor({timeout:4000});
@@ -105,6 +137,6 @@ const path = require('node:path');
     await tap('Equipment');await page.getByText('Vesper · Locked',{exact:false}).waitFor();
     await tap('Shop');await page.getByText('Ad-free · ₹149 sample',{exact:false}).waitFor();
     assert.deepEqual(errors,[]);assert.deepEqual(failures,[]);
-    console.log('Passed 120 screen checks and interactive flows.');
+    console.log('Passed 240 screen checks and interactive flows.');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

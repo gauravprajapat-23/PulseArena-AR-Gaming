@@ -67,6 +67,11 @@ namespace PulseArena
                     return;
                 }
                 savedGuest = GuestStore.Load(Root,ReadLegacy(),out bool recovered);
+                if (savedGuest == null && ResultStore.HasSoloHistory(Root))
+                {
+                    BlockGuest("Found local progress with no guest profile. Retry if you can recover the profile. Reset erases this progress.");
+                    return;
+                }
                 if (savedGuest != null)
                 {
                     var g = savedGuest;

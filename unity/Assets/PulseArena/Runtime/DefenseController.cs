@@ -15,7 +15,7 @@ namespace PulseArena
         bool Defending => mode != SoloMode.TargetLab;
         string ModeTitle => mode == SoloMode.Guardian ? "Core Guardian" : "Drone Defense";
 
-        void PlayCue(Cue cue) => sound.Play(cue,volume,haptics && !reducedMotion);
+        void PlayCue(Cue cue) => sound.Play(cue,volume,haptics && !StillEffects);
 
         void StopLink()
         {
@@ -140,8 +140,8 @@ namespace PulseArena
                 WriteSettings();
                 if (volume == 0) sound?.Stop();
             }
-            if (Button(new Rect(x+285,y+128,245,48),reducedMotion ? "Haptics · Muted" :
-                haptics ? "Haptics · On" : "Haptics · Off",false,!reducedMotion))
+            if (Button(new Rect(x+285,y+128,245,48),StillEffects ? "Haptics · Muted" :
+                haptics ? "Haptics · On" : "Haptics · Off",false,!StillEffects))
             {
                 haptics = !haptics;
                 WriteSettings();
@@ -223,11 +223,13 @@ namespace PulseArena
                 return defense.NeedsAbility ? "Tap Phase Guard to shield the reactor" :
                     $"Tap a glowing drone     {defense.Kills}/3";
             if (defense.Between) return "Sector clear   /   Next formation incoming";
+            // The same threshold drives the alarm and a persistent text cue.
+            string strike = Warning ? "Incoming" : "Strike in";
             if (defense.Boss)
             {
                 var boss = defense.At(0);
                 string window = defense.Exposed ? $"OPEN · Fire for {defense.RecoveryMs/1000f:0.0}s" :
-                    $"Block {defense.StrikesLeft} · Strike in {defense.HazardMs/1000f:0.0}s";
+                    $"Block {defense.StrikesLeft} · {strike} {defense.HazardMs/1000f:0.0}s";
                 return $"Guardian {boss.Health}/{boss.MaxHealth}    /    {window}";
             }
             int aim = ContactAt(room.Camera.pixelRect.center);
@@ -242,7 +244,7 @@ namespace PulseArena
                 }
             }
             string cue = symbol.Length == 0 ? "Clear drones" : "Sentinel " + symbol;
-            return $"{cue}   /   Strike in {defense.HazardMs/1000f:0.0}s";
+            return $"{cue}   /   {strike} {defense.HazardMs/1000f:0.0}s";
         }
 
         void Chip(Rect bounds, string label, Color color)
@@ -277,7 +279,8 @@ namespace PulseArena
                 status += $"   /   {AbilityName(defense.ActiveEffect)} {defense.EffectMs/1000f:0.0}s";
             else if (defense.Energy < defense.Cost) status += "   /   Recharging";
             else if (defense.ReloadMs > 0) status += $"   /   Ready in {defense.ReloadMs/1000f:0.0}s";
-            Chip(new Rect(width/2-147,height-116,294,34),status,Color.white);
+            var statusBounds = new Rect(width/2-188,height-116,376,34);
+            Chip(statusBounds,status,Color.white);
 
             float section = (width-42)/4;
             float bottom = height-74;
@@ -310,7 +313,7 @@ namespace PulseArena
                 e.Use();
             }
             else if (e.mousePosition.y > 112 && e.mousePosition.y < height-78 &&
-                !(e.mousePosition.y >= height-116 && Math.Abs(e.mousePosition.x-width/2) < 147))
+                !statusBounds.Contains(e.mousePosition))
             {
                 var p = GUI.matrix.MultiplyPoint3x4(e.mousePosition);
                 Shoot(new Vector2(p.x,Screen.height-p.y),false);

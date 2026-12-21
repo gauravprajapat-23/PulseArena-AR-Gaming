@@ -26,6 +26,7 @@ namespace PulseArena
 
         void StartScan()
         {
+            if (!Foreground) return;
             networkHint = markHint = "";
             markIndex = 0;
             frame = null;

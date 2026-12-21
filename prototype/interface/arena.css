@@ -21,7 +21,9 @@ select,button,input,dialog {font:inherit;color:inherit;border-radius:var(--r);bo
 select,button,input {min-height:48px;cursor:pointer;touch-action:manipulation}
 button {font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 button:hover:enabled,select:hover {border-color:var(--mint)}
-button:active:enabled {transform:translateY(1px)}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.still) button:active:enabled {transform:translateY(1px)}
+}
 button:disabled {color:var(--muted);cursor:default;background:var(--surface)}
 button:focus-visible,select:focus-visible,input:focus-visible {outline:3px solid var(--warning);outline-offset:2px}
 button.primary {background:var(--mint);color:#0b1b20;border:0}
@@ -29,6 +31,11 @@ button.primary:hover:enabled {background:#86f8e9}
 button.alert {color:var(--error)}
 button.quiet {background:var(--bg)}
 button[aria-pressed=true] {border-color:var(--mint);color:var(--mint)}
+button[aria-pressed=true]::before {
+  content:"";display:inline-block;width:12px;height:7px;margin:0 9px 4px 0;
+  border-left:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(-45deg)
+}
+body.low-flash button.primary:hover:enabled {background:var(--mint)}
 input {width:100%;cursor:text}
 input[type=checkbox] {width:22px;min-height:22px;margin:0;accent-color:var(--mint);flex:none}
 label:not(.jump) {display:grid;gap:6px;font-weight:600}

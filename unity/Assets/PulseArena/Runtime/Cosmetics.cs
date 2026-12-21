@@ -163,7 +163,7 @@ namespace PulseArena
         void DrawCosmeticReticle(Vector2 at,bool onTarget)
         {
             if (Event.current.type != EventType.Repaint || (screen != ScreenState.Active && !placed)) return;
-            DrawKit(at,1,equipped[0],equipped[1],reducedFlash || onTarget);
+            DrawKit(at,1,equipped[0],equipped[1],reducedFlash || StillEffects || onTarget);
             if (wearAurora && shop?.Owns(StoreIds.Aurora) == true) DrawAurora(at);
         }
 
@@ -171,7 +171,7 @@ namespace PulseArena
         void DrawKit(Vector2 at,float scale,int skin,int trail,bool onTarget)
         {
             var ink = CosmeticCatalog.Inks[skin];
-            double phase = reducedMotion || lowEffects ? 0 : Now*2.5;
+            double phase = StillEffects ? 0 : Now*2.5;
             for (int sign=-1; sign<=1; sign+=2)
             {
                 // Vesper has an outward chevron on each side of the sight.

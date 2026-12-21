@@ -208,6 +208,41 @@ namespace PulseArena.Tests
             Assert.AreEqual(1,api.Confirms);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void RedeliveryRepairsLostOrCorruptGrantBeforeConfirming(bool missing)
+        {
+            api.Orders = new[] { ShopFixture.Order() };
+            api.FailConfirm = true;
+            session.Connect();
+            string path = Path.Combine(root,Aurora+".test-grant");
+            if (missing) File.Delete(path);
+            else File.WriteAllText(path,"truncated");
+            api.FailConfirm = false;
+            session.Restore();
+            Assert.True(Cache().Owns(Aurora));
+            Assert.AreEqual(1,api.Confirms);
+        }
+
+        [Test]
+        public void BlockedGrantRepairWaitsForDurableStorageBeforeAcknowledgement()
+        {
+            api.Orders = new[] { ShopFixture.Order() };
+            api.FailConfirm = true;
+            session.Connect();
+            string path = Path.Combine(root,Aurora+".test-grant");
+            File.Delete(path);
+            Directory.CreateDirectory(path);
+            api.FailConfirm = false;
+            session.Restore();
+            Assert.Zero(api.Confirms);
+            Assert.IsNull(session.AdFree);
+            Directory.Delete(path);
+            session.Restore();
+            Assert.True(Cache().Owns(Aurora));
+            Assert.AreEqual(1,api.Confirms);
+        }
+
         [Test]
         public void LostConfirmationAndEmptyOrUnavailableStoreKeepOfflineAccess()
         {

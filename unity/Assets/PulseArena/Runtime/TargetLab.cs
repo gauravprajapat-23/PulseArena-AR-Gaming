@@ -79,8 +79,11 @@ namespace PulseArena
             catch (Exception ex) when (StorageError(ex)) { saveFailed = true; }
         }
 
+        bool Foreground => Application.isFocused && !lostFocus && !pausedApp;
+
         void BeginScan(int? repeatSeed = null)
         {
+            if (!Foreground) return;
             betweenMatches = false;
             if (room.IsTooHot || art == null) return;
             if (Defending)
@@ -183,7 +186,7 @@ namespace PulseArena
             if (!room.IsTracking || !room.Anchor)
             {
                 string cause = room.IsTooHot ? "thermal" : !room.IsRunning ? "camera" :
-                    !room.Anchor ? "anchor" : "tracking";
+                    !room.Anchor ? "anchor" : room.MovementDetected ? "movement" : "tracking";
                 string hint = room.PauseReason;
                 Interrupt(cause, string.IsNullOrEmpty(hint) ? "Alignment lost." : hint);
                 return false;
@@ -212,6 +215,7 @@ namespace PulseArena
             if (HandleClock() || points < 0) return;
             feedback = points == 0 ? "Miss" : "+" + points + " points";
             feedbackUntil = now + .48;
+            ProfileInput(now,-1);
             presentedId = -1;
         }
 
@@ -267,23 +271,28 @@ namespace PulseArena
         {
             lostFocus = !focused;
             RefreshAds();
-            if (!focused && shell == Shell.Practice) practicePaused = true;
-            if (panel == MenuPanel.Lan && !focused && room && !room.IsStarting) { SuspendLan(); return; }
-            if (!focused && room && !room.IsStarting)
-                Interrupt("focus", "The game lost focus.");
+            if (!focused) SuspendPlay("focus","The game lost focus.");
         }
 
         void OnApplicationPause(bool paused)
         {
             pausedApp = paused;
             RefreshAds();
-            if (paused && shell == Shell.Practice) practicePaused = true;
-            if (panel == MenuPanel.Lan && paused && room && !room.IsStarting) { SuspendLan(); return; }
-            if (paused && room && !room.IsStarting)
-                Interrupt("background", "You left the game.");
+            if (paused) SuspendPlay("background","You left the game.");
         }
 
-        void OnDisable() { CloseSandbox(); CloseLan(); Leave(); }
+        void SuspendPlay(string reason,string notice)
+        {
+            BreakProfile();
+            clearSpace = false;
+            if (shell == Shell.Practice) practicePaused = true;
+            // Cancel a pending setup too. A delayed permission callback cannot
+            // reopen the camera after the user has left the safety briefing.
+            if (panel == MenuPanel.Lan) SuspendLan();
+            else Interrupt(reason,notice);
+        }
+
+        void OnDisable() { BreakProfile(); CloseSandbox(); CloseLan(); Leave(); }
         void OnDestroy() { CloseSandbox(); sound?.Dispose(); art?.Dispose(); }
     }
 }

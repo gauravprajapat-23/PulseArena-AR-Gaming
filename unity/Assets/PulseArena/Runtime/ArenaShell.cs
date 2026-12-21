@@ -200,6 +200,7 @@ namespace PulseArena
 
         void ConfirmSafety()
         {
+            if (!Foreground || !clearSpace) return;
             bool previousMode = practiceOnly, previousSafety = onboarded;
             practiceOnly = pendingPractice;
             onboarded = true;
@@ -290,7 +291,7 @@ namespace PulseArena
                 Text(new Rect(x+22,y+65,512,96),
                     setupHint.Length > 0 ? setupHint : "Stay in one spot in a clear private space. Keep people out of the camera view. Aim only at virtual objects. Pause if the table shifts or you feel uncomfortable.",17,Soft);
                 Accessibility(x+22,y+168);
-                if (Button(new Rect(x+22,y+240,252,54),clearSpace ? "Space checked" : "Space is clear",clearSpace))
+                if (Button(new Rect(x+22,y+240,252,54),clearSpace ? "Space checked" : "Space is clear",clearSpace,Foreground))
                     clearSpace = !clearSpace;
                 if (Button(new Rect(x+284,y+240,252,54),"Enter arena",true,clearSpace)) ConfirmSafety();
                 return;

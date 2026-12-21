@@ -43,9 +43,18 @@ document.addEventListener('click',e=>{
 });
 function set(key,value,n=page){return ()=>{state[key]=value; go(n)}}
 function options(keys){
-  return keys.map(key=>choice(`${key} · ${state.options[key]?'On':'Off'}`,state.options[key],()=>{
-    state.options[key]=!state.options[key];go(page);
-  })).join('');
+  return keys.map(key=>{
+    if(key==='Haptics'&&state.options['Reduced motion'])
+      return button('Haptics · Muted',null,'','disabled');
+    const enabled=state.options[key];
+    return button(`${key} · ${enabled?'On':'Off'}`,()=>{
+      const safe=$('#safe')?.checked;
+      state.options[key]=!enabled;
+      go(page);
+      if(safe&&$('#safe'))$('#safe').checked=true;
+      document.querySelector(`[data-option="${key}"]`).focus();
+    },'',`aria-pressed="${enabled}" data-option="${key}"`);
+  }).join('');
 }
 
 // The art is generated locally from facets, orbit lines and a perspective floor.
@@ -311,6 +320,8 @@ function go(n){
   clearTimeout(timer);
   page=n;actions=[];picker.value=String(n);
   document.body.classList.toggle('contrast',state.options['High contrast']);
+  document.body.classList.toggle('still',state.options['Reduced motion']);
+  document.body.classList.toggle('low-flash',state.options['Low flash']);
   screenRoot.innerHTML=view(n);
   document.title=code(n)+' · '+titles[n-1]+' · Pulse Arena AR';
   screenRoot.focus({preventScroll:true});

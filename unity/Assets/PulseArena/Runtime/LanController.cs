@@ -125,6 +125,7 @@ namespace PulseArena
         void SuspendLan(string hint = "Paused. Check the table and place again.")
         {
             if (!scanning && !placed) return;
+            page = NetworkPage.Room;
             if (lan != null && lan.Connected && lan.Phase != LanPhase.Finished) lan.SetPlaced(false);
             scanning = placed = false;
             visibleTarget = 0;
@@ -222,7 +223,9 @@ namespace PulseArena
             if (Now-lastFrame > .5 || !room.IsTracking || !room.Anchor ||
                 !LabRound.WithinStationaryLimit(playPosition,Point(room.Camera.transform.position)))
             {
-                SuspendLan("Tracking interrupted. Stay in one spot and place again.");
+                var reason = room.PauseReason;
+                SuspendLan(reason.Length == 0 ? "Tracking interrupted. Stay in one spot and place again." :
+                    "Tracking interrupted. "+reason);
                 return false;
             }
             if (lan.Shared && !StableMarker())
@@ -237,7 +240,8 @@ namespace PulseArena
         {
             if (!placed || !lan.CanPlay || Now < nextPulse || visibleTarget != lan.Objective ||
                 !LanTracking()) return;
-            nextPulse = Now + .4;
+            double sentAt = Now;
+            nextPulse = sentAt + .4;
             hintUntil = Now+.55;
             pendingTarget = 0;
             if (!AimingAtTarget(pixels)) { hitHint = "Miss"; return; }
@@ -245,6 +249,7 @@ namespace PulseArena
             if (!lan.Hit(visibleTarget)) { hitHint = "Try again"; return; }
             hitHint = "Sent";
             pendingTarget = visibleTarget;
+            ProfileInput(sentAt,priorScore);
         }
 
         void DrawLan()
@@ -268,7 +273,10 @@ namespace PulseArena
                 Chip(new Rect(14,12,202,50),ModeStatus(),Mint);
                 if (lan.Mode == LanMode.Reactor && Button(new Rect(14,72,202,48),
                     lan.GuardArmed ? "Guard active" : lan.CanGuard ? "Guard" : "Guard spent",true,lan.CanGuard))
-                    lan.Guard();
+                {
+                    if (LanTracking()) lan.Guard();
+                    return;
+                }
                 if (lan.Shared && Button(new Rect(width-201,72,187,48),"Marker moved"))
                 { MarkerMoved(); return; }
                 Chip(new Rect(width/2-68,12,136,50),$"{(lan.RemainingMs+999)/1000}s left",Color.white);
@@ -423,7 +431,11 @@ namespace PulseArena
             Text(new Rect(x+16,y+6,done ? 385 : 215,48),done ? "Results · "+ModeNames[(int)lan.Mode] :
                 ModeNames[(int)lan.Mode],21,Mint,true,TextAnchor.MiddleLeft);
             if (lobby && lan.Mode == LanMode.Reactor && Button(new Rect(x+236,y+6,89,48),"Teams"))
-            { page = NetworkPage.Teams; return; }
+            {
+                SuspendLan();
+                page = NetworkPage.Teams;
+                return;
+            }
             if (lobby && host && Button(new Rect(x+331,y+6,108,48),Now < copiedUntil ? "Copied" : "Copy invite"))
             {
                 GUIUtility.systemCopyBuffer = $"Pulse Arena · {lan.Name} · {localIp} · {lan.RoomCode}";
@@ -470,11 +482,12 @@ namespace PulseArena
                     $"{who}   /   {label}   /   {lan.Score(i)} pts{age}",i == lan.Self ? Mint : Soft);
             }
             string tip = done ? MatchSummary() :
-                Now < copiedUntil ? "Invite copied. Only share the code with trusted players." :
+                room.IsTooHot ? room.PauseReason :
                 networkHint.Length != 0 ? networkHint :
+                Now < copiedUntil ? "Invite copied. Only share the code with trusted players." :
                 lan.Shared && placed && !lan.Ready(lan.Self) ? $"Marker fit {frame.Quality}% in {scanDuration:0.0}s. Confirm the same sheet, then tap Ready." :
                 lan.Shared && placed && lan.Frozen ? "Clock paused. Waiting for players to realign and tap Ready." :
-                lan.Shared && !placed ? "Use one agreed marker on a clear table. Stay still and aim at O, F, R, then O." :
+                lan.Shared && !placed ? "Clear a private table. Stay in one spot. Aim at O, F, R, then O on the same sheet." :
                 placed && !lan.Ready(lan.Self) ? "Tap Ready when you’re comfortable. Pause releases the camera." :
                 placed ? "Waiting for ready players. Tap Pause to release the camera." :
                 "Stay in one spot in a clear, private space. Scan a table with the camera. Then tap Ready.";

@@ -189,6 +189,20 @@ namespace PulseArena
             return files;
         }
 
+        // A restored data directory can outlive both the guest and its preferences.
+        // Check for owned records without replaying or deleting staged writes.
+        internal static bool HasSoloHistory(string root)
+        {
+            lock (Gate)
+            {
+                CheckRoot(root);
+                if (OwnedFiles(Path.Combine(root,ClaimFolder),true,false).Count != 0) return true;
+                foreach (string folder in SoloFolders)
+                    if (OwnedFiles(Path.Combine(root,folder),false,false).Count != 0) return true;
+                return false;
+            }
+        }
+
         internal static void ValidateClear(string root)
         {
             lock (Gate) ResetFiles(root);

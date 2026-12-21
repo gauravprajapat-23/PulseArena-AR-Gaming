@@ -1,5 +1,5 @@
 # Pulse Arena AR — Development Tracker
-**Version 1.9 · 20 December 2026 · AR-P08 host verification complete · G1–G5 open**
+**Version 1.10 · 21 December 2026 · AR-P09 host regression complete · Device QA pending · G1–G5 open**
 
 ## Execution rules
 - Attach evidence before closing a task. Use [verification gates](docs/qa/GATES.md) and the [run template](docs/qa/RECORD.md).
@@ -9,8 +9,9 @@
 - Keep CI, deployment, store publishing and paid services disabled until explicitly approved.
 
 ## Summary
-- Tasks: 79 across 11 phases. 5 verified, 52 host verified, 7 implemented awaiting verification, 2 blocked and 13 not started.
+- Tasks: 79 across 11 phases. 5 verified, 58 host verified, 7 implemented awaiting verification, 2 in progress, 2 blocked and 5 not started.
 - All eight [AR-P02](docs/qa/evidence/AR-P02.md), seven [AR-P03](docs/qa/evidence/AR-P03.md), eight [AR-P04](docs/qa/evidence/AR-P04.md), seven [AR-P05](docs/qa/evidence/AR-P05.md), nine [AR-P06](docs/qa/evidence/AR-P06.md), six [AR-P07](docs/qa/evidence/AR-P07.md) and seven [AR-P08](docs/qa/evidence/AR-P08.md) tasks have host evidence. The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
+- [AR-P09](docs/qa/evidence/AR-P09.md) covers all eight tasks on the host. Six have host verification. Reference phone measurements and the three-model regression remain in progress. No device acceptance or release clearance has been granted.
 
 | Phase | Name | Tasks | Status |
 |---|---|---:|---|
@@ -23,7 +24,7 @@
 | AR-P06 | UI/UX and content production | 9 | HOST VERIFIED |
 | AR-P07 | Progression and offline persistence | 6 | HOST VERIFIED |
 | AR-P08 | Commercial monetization and optional online planning | 7 | HOST VERIFIED |
-| AR-P09 | Safety, security and device QA | 8 | NOT STARTED |
+| AR-P09 | Safety, security and device QA | 8 | IN PROGRESS |
 | AR-P10 | Release preparation | 5 | NOT STARTED |
 
 ## AR-P00 — Product baseline and feasibility
@@ -131,14 +132,14 @@
 ## AR-P09 — Safety, security and device QA
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
 |---|---|---|---|---|
-| AR-P09-01 | Review stationary/private-space safeguard behavior | AR-P05-07, AR-P07-06 | Tracking, pause, background and alerts tested; residual risks listed | NOT STARTED |
-| AR-P09-02 | Mobile performance/thermal profile | AR-P07-06 | Reference device FPS, latency, memory and temperature measures | NOT STARTED |
-| AR-P09-03 | Network regression and malformed message tests | AR-P05-07 | Loss, duplicates, reconnect, host exit and version mismatch suite | NOT STARTED |
-| AR-P09-04 | Persistence and privacy audit | AR-P07-06 | Camera traffic inspection, permission audit and recovery report | NOT STARTED |
-| AR-P09-05 | Accessibility and reduced effects tests | AR-P06-09 | No color-only indicators; no flashing required; readable controls | NOT STARTED |
-| AR-P09-06 | Billing and ads regression if enabled | AR-P08-03, AR-P08-04 | Sandbox evidence or disabled feature documented | NOT STARTED |
-| AR-P09-07 | Consolidated Android real-device regression | AR-P09-01, AR-P09-02, AR-P09-03, AR-P09-04, AR-P09-05 | Three-device matrix and 20-match suite; failures logged | NOT STARTED |
-| AR-P09-08 | Fix critical/high issues and rerun | AR-P09-07 | No unresolved critical bugs; regression evidence attached | NOT STARTED |
+| AR-P09-01 | Review stationary/private-space safeguard behavior | AR-P05-07, AR-P07-06 | [Safety review](docs/qa/SAFETY_REVIEW.md) covers movement, pause, background, tracking, alerts and residual risks | HOST VERIFIED |
+| AR-P09-02 | Mobile performance/thermal profile | AR-P07-06 | [Recorder and analysis tests](docs/qa/PERFORMANCE.md) passed. Reference device FPS, latency, memory and temperature pending | IN PROGRESS |
+| AR-P09-03 | Network regression and malformed message tests | AR-P05-07 | [LAN suite](docs/qa/LAN_REGRESSION.md) covers loss, duplicates, reconnect, host exit and version mismatch. Three-seat retry p95 remains above target | HOST VERIFIED |
+| AR-P09-04 | Persistence and privacy audit | AR-P07-06 | [Recovery, permissions and in-memory traffic](docs/qa/PRIVACY_REVIEW.md) checked. Actual merged manifest and device trace pending | HOST VERIFIED |
+| AR-P09-05 | Accessibility and reduced effects tests | AR-P06-09 | [Redundant cues, controls and reduced effects](docs/qa/ACCESSIBILITY.md) tested on host. Native readability pending | HOST VERIFIED |
+| AR-P09-06 | Billing and ads regression if enabled | AR-P08-03, AR-P08-04 | [Default-disabled configuration and sandbox regressions](docs/qa/COMMERCE_REGRESSION.md) checked. No activation | HOST VERIFIED |
+| AR-P09-07 | Consolidated Android real-device regression | AR-P09-01, AR-P09-02, AR-P09-03, AR-P09-04, AR-P09-05 | [20-match dry run and three-device matrix](docs/qa/DEVICE_REGRESSION.md) prepared. Host run passed. Physical suite and failure log pending | IN PROGRESS |
+| AR-P09-08 | Fix critical/high issues and rerun | AR-P09-07 | [Host fixes and rerun](docs/qa/evidence/AR-P09.md) passed. Device triage and critical-issue clearance pending AR-P09-07 | HOST VERIFIED |
 
 ## AR-P10 — Release preparation
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
@@ -172,6 +173,7 @@
 | 20 December 2026 | AR-P06-01 through AR-P06-09 | Linux, simulated Unity, loopback sockets and Chromium | 170 C#, 11 Python, 15 JavaScript and 120 browser layouts passed. G4 remains open | [Interface evidence](docs/qa/evidence/AR-P06.md) |
 | 20 December 2026 | AR-P07-01 through AR-P07-06 | Linux, temporary files, simulated Unity, loopback and Chromium | 210 C#, 11 Python, 15 JavaScript and 120 browser layouts passed. G4 remains open | [Progression evidence](docs/qa/evidence/AR-P07.md) |
 | 20 December 2026 | AR-P08-01 through AR-P08-07 | Linux, managed SDK references, simulated store and ads, offline room simulation | 271 C#, 11 IAP assertions, 23 Python, 15 JavaScript and 120 browser layouts passed | [Test shop and planning](docs/qa/evidence/AR-P08.md) |
+| 21 December 2026 | AR-P09-01 through AR-P09-08 | Linux, simulated XR, loopback, managed references and Chromium | 315 C#, 36 Python, 15 JavaScript, 11 billing assertions and 240 layouts passed. Physical acceptance pending | [Regression and failure log](docs/qa/evidence/AR-P09.md) |
 
 ## Outstanding validation
 
@@ -181,4 +183,4 @@ G3 requires the [physical network and alignment matrix](docs/qa/evidence/AR-P05.
 
 G4 requires the [native screen and content checks](docs/qa/evidence/AR-P06.md) and [persistence, unlock and recovery checks](docs/qa/evidence/AR-P07.md) on hardware.
 
-G5 requires [store and ad checks](docs/qa/evidence/AR-P08.md) on eligible hardware if enabled. The India policy covers testing only. Real purchases, ad serving, online services and deployment remain off. AR-P08-06 and AR-P08-07 cover planning only. P2 network implementation remains deferred.
+G5 requires the [three-model, 20-match regression](docs/qa/DEVICE_REGRESSION.md), [performance and thermal measurements](docs/qa/PERFORMANCE.md), [device privacy review](docs/qa/PRIVACY_REVIEW.md) and critical defect clearance. It also requires [store and ad checks](docs/qa/evidence/AR-P08.md) on eligible hardware if enabled. The India policy covers testing only. Real purchases, ad serving, online services and deployment remain off. AR-P08-06 and AR-P08-07 cover planning only. P2 network implementation remains deferred.

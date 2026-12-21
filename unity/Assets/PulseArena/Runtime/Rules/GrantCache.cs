@@ -83,12 +83,19 @@ namespace PulseArena
             if (!StoreIds.Known(product) || string.IsNullOrWhiteSpace(transaction)) return false;
             var next = Parse(raw,product,transaction);
             if (next == null) return false;
-            if (records.TryGetValue(product,out var current) && next.Revision <= current.Revision)
-                return next.Payload == current.Payload;
+            if (records.TryGetValue(product,out var current) && next.Revision <= current.Revision &&
+                next.Payload != current.Payload) return false;
             try
             {
                 string path = PathFor(root,product);
                 bool replace = Exists(path);
+                // A retry may follow an interrupted acknowledgement. Memory alone
+                // cannot prove the grant is still present after a storage failure.
+                if (replace && new FileInfo(path).Length <= 2048 && File.ReadAllText(path) == raw)
+                {
+                    records[product] = next;
+                    return true;
+                }
                 string stage = path+".tmp";
                 if (Exists(stage)) File.Delete(stage);
                 using (var file = new FileStream(stage,FileMode.CreateNew,FileAccess.Write,FileShare.None))

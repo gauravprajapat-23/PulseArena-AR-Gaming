@@ -153,8 +153,8 @@ namespace PulseArena
                 if (volume == 0) sound?.Stop();
                 WriteSettings();
             }
-            if (Button(new Rect(x+259,y+124,245,48),reducedMotion ? "Haptics · Muted" :
-                haptics ? "Haptics · On" : "Haptics · Off",false,!reducedMotion))
+            if (Button(new Rect(x+259,y+124,245,48),StillEffects ? "Haptics · Muted" :
+                haptics ? "Haptics · On" : "Haptics · Off",false,!StillEffects))
             { haptics = !haptics; WriteSettings(); }
             if (Button(new Rect(x,y+182,245,48),lowEffects ? "Graphics · Low" : "Graphics · Standard"))
             { lowEffects = !lowEffects; WriteSettings(); }

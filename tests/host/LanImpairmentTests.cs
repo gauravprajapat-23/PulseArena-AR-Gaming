@@ -44,6 +44,8 @@ namespace PulseArena.Tests
             readonly Queue<LanEvent> events = new Queue<LanEvent>();
             int nextConnection;
             public string LastCommand, LastSnapshot;
+            public long HitDue, EchoSent, EchoDue;
+            bool awaitingEcho;
             public int ServerId { get; private set; }
 
             public Endpoint(Clock clock) { this.clock = clock; }
@@ -80,9 +82,26 @@ namespace PulseArena.Tests
             public bool Send(int connection, string payload)
             {
                 if (!routes.TryGetValue(connection,out var route)) return false;
-                if (payload.StartsWith("PA3 C ",StringComparison.Ordinal) && payload.Contains(" T ")) LastCommand = payload;
-                if (payload.StartsWith("PA3 S ",StringComparison.Ordinal)) route.Other.LastSnapshot = payload;
                 route.Tail = clock.Arrival(route.Tail);
+                if (payload.StartsWith("PA3 C ",StringComparison.Ordinal) && payload.Contains(" T "))
+                {
+                    LastCommand = payload;
+                    HitDue = route.Tail;
+                    awaitingEcho = true;
+                }
+                if (payload.StartsWith("PA3 S ",StringComparison.Ordinal))
+                {
+                    var receiver = route.Other;
+                    receiver.LastSnapshot = payload;
+                    // First outgoing snapshot once the hit reaches the host.
+                    // The timed test also checks its actual arrival against validated score.
+                    if (receiver.awaitingEcho && clock.Now >= receiver.HitDue)
+                    {
+                        receiver.awaitingEcho = false;
+                        receiver.EchoSent = clock.Now;
+                        receiver.EchoDue = route.Tail;
+                    }
+                }
                 route.Other.incoming.Add((route.Tail,new LanEvent(LanEventKind.Message,route.RemoteId,payload)));
                 return true;
             }
@@ -117,6 +136,7 @@ namespace PulseArena.Tests
             public readonly Endpoint Server;
             public readonly Endpoint[] Wires;
             public readonly LanRoom[] Rooms;
+            public long Now => clock.Now;
             public LanRoom Host => Rooms[0];
             public LanRoom Peer => Rooms[1];
 
@@ -288,6 +308,81 @@ namespace PulseArena.Tests
             match.Converged(LanPhase.Playing,200);
         }
 
+        [TestCase(LanMode.Sprint)]
+        [TestCase(LanMode.Duel)]
+        [TestCase(LanMode.Circuit)]
+        [TestCase(LanMode.Reactor)]
+        public void RapidReplacementCannotReuseOldReadySnapshot(LanMode mode)
+        {
+            using var match = new Match(2,mode);
+            match.Start();
+            var peer = match.Peer;
+            Assert.True(peer.SetPlaced(false));
+            // Before the host has even seen the loss, the user replaces the board.
+            Assert.True(peer.Shared ? peer.Align(1,90) : peer.SetPlaced(true));
+            Assert.False(peer.CanPlay);
+            Assert.False(peer.SetReady(true));
+            Assert.False(peer.Hit(peer.Objective));
+            Assert.False(peer.Guard());
+            match.Advance(600);
+            Assert.False(peer.CanPlay);
+            Assert.True(peer.SetReady(true));
+            match.Advance(600);
+            Assert.True(peer.CanPlay);
+            Assert.True(peer.SetReady(false));
+            Assert.False(peer.CanPlay);
+            Assert.False(peer.Hit(peer.Objective));
+            match.Advance(600);
+            Assert.False(match.Host.Ready(peer.Self));
+            Assert.Zero(match.Host.TotalHits);
+        }
+
+        [TestCase("version")]
+        [TestCase("truncated")]
+        [TestCase("oversized")]
+        [TestCase("phase")]
+        [TestCase("clock")]
+        [TestCase("score")]
+        [TestCase("roster")]
+        public void PeerRejectsMalformedOrRegressiveSnapshotWithoutApplyingIt(string fault)
+        {
+            using var match = new Match(3,LanMode.Circuit);
+            match.Start();
+            var peer = match.Peer;
+            var wire = match.Wires[1];
+            string[] f = wire.LastSnapshot.Split(' ');
+            Assert.True(peer.Hit(1));
+            match.Advance(600);
+            match.Converged(LanPhase.Playing,100);
+            if (fault != "phase") f = wire.LastSnapshot.Split(' ');
+            f[3] = "100000";
+            switch (fault)
+            {
+                case "version": f[0] = "PA2"; break;
+                case "truncated": Array.Resize(ref f,f.Length-1); break;
+                case "oversized": f[5] = new string('0',1025); break;
+                case "phase": f[5] = "0"; f[6] = "90000"; break;
+                case "clock": f[6] = "90000"; break;
+                case "score":
+                    // Maintain a consistent total, objective and clock while reassigning points.
+                    f[9] = "100";
+                    f[9+2*(peer.Self-1)] = "0";
+                    break;
+                case "roster":
+                    int other = peer.Self == 2 ? 3 : 2;
+                    f[8+2*(other-1)] = "0";
+                    f[20+other-1] = "0";
+                    break;
+            }
+            wire.Inject(1,string.Join(" ",f));
+            match.Advance(20);
+            Assert.AreEqual(LanPhase.Closed,peer.Phase);
+            Assert.AreEqual(100,peer.Score(peer.Self));
+            Assert.False(peer.CanReconnect);
+            Assert.False(peer.Hit(peer.Objective));
+            Assert.True(match.Host.Connected);
+        }
+
         // Validation echo on the originating peer's simulated monotonic clock.
         // This stresses delivery and correctness. Hardware latency is a separate gate.
         [TestCase(2,LanMode.Duel)]
@@ -320,6 +415,9 @@ namespace PulseArena.Tests
                         elapsed += 20;
                     }
                     Assert.AreEqual(100*i,peer.Score(peer.Self));
+                    var wire = match.Wires[1];
+                    Assert.AreEqual(wire.HitDue,wire.EchoSent,"Authority held a validated input.");
+                    Assert.AreEqual(wire.EchoDue,match.Now,"Validated score lagged delivery.");
                     delays.Add(elapsed);
                     match.Advance(700-elapsed);
                 }

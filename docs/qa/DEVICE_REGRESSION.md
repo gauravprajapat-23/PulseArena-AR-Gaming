@@ -1,0 +1,48 @@
+# AR-P09-07 · Twenty-match matrix
+
+**21 December 2026 · Physical runs NOT RUN.** The [automated host companion](../../tests/host/TwentyMatchTests.cs) used synthetic camera and clock input, local files and loopback TCP. Hardware acceptance is separate. Retain the same guest throughout each series and run the sequence once with each [candidate](../DEVICES.md) as the phone under test.
+
+| Reference phone | Initial settings | Solo M01–10 | LAN M11–20 | Performance and thermal | Manifest and traffic |
+| --- | --- | --- | --- | --- | --- |
+| Motorola moto g54 5G | Low graphics, reduced motion | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
+| Samsung Galaxy A54 5G | Standard, 30 FPS reference | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
+| Google Pixel 8 Pro | High contrast, muted audio | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
+
+For each run record the exact hardware, OS, AR service, build ID, source commit, light and surface category in a [run record](RECORD.md). Use a clear private space and stay stationary. Reserve a fourth certified handset for M17–18. Mark those rows blocked if unavailable. Use an isolated router and repeat the LAN sequence on a hotspot without internet. Rotate host and peer roles. Include manual IP entry as well as discovery.
+
+## Sequence and expected results
+
+| ID | Scenario | Required observation |
+| --- | --- | --- |
+| M01 | Target Lab, airplane mode | Place and hit. A second immediate pulse is rejected. One saved round. |
+| M02 | Repeat course | Same seed, new result ID and reset energy. |
+| M03 | Tracking interruption | Pause, stop scoring, recalibrate, resume and save once. |
+| M04 | Reopen and play | Retain guest and prior results across restart. |
+| M05 | Drone Defense, let reactor fall | Record one loss and release camera. |
+| M06 | Repeat formation and clear | Five waves, same seed and full starting health. |
+| M07 | Defense, interrupt and lose | No input during interruption. One result after resuming. |
+| M08 | Core Guardian, lose | Normal phase and health reset. No prior Defense score. |
+| M09 | Repeat Guardian and win | Complete all phases with fresh health. |
+| M10 | Guardian, interrupt and lose | Resume only after recalibration. Verify ten solo receipts. |
+| M11 | Sprint, two players | Independent placements, agreed scores and no solo rewards. |
+| M12 | Sprint rematch | Rejoin, replace, confirm Ready, finish and close the room. |
+| M13 | Duel, two players | Shared marker and consistent objective. |
+| M14 | Duel rematch | Reset alignment and scores. Rejoin, finish and end room. |
+| M15 | Circuit, three players | Check calibration and validated score convergence. |
+| M16 | Circuit rematch | Rejoin and realign. Record delayed or missing echoes. |
+| M17 | Reactor, four players | Let the reactor fall and compare results on all screens. |
+| M18 | Reactor rematch | Rejoin, realign and finish with 20 accepted hits. |
+| M19 | Reactor, two players | New room, fresh squads, no previous score. Let reactor fall. |
+| M20 | Reactor rematch | Rejoin, clear, close, restart and compare progress with M10. |
+
+For each LAN pair, check rejection of an already scored target. Disconnect one peer during the second round and confirm it cannot shoot until replacement and fresh readiness. Host exit must close the session for all. Check that LAN play does not change solo totals. Match points on a real phone depend on player actions. The [host record](evidence/AR-P09.md) gives the deterministic fixture totals.
+
+## Failure and retest record
+
+Use a fresh copy of this row for each observation and preserve failed runs alongside retests. Do not substitute the host result for any phone result.
+
+| Run and match | Phone and build | Status | Observed behavior and reproduction | Severity | Evidence | Fix and retest |
+| --- | --- | --- | --- | --- | --- | --- |
+| Pending | Pending | NOT RUN | — | — | — | — |
+
+Stop the affected run for a safety failure, unexpected camera use, crash, data loss or unauthorized disclosure. Record the last safe state, redact identifying data and repeat the affected scenario plus the full sequence after remediation. Attach [profiling](PERFORMANCE.md), [privacy](PRIVACY_REVIEW.md), [accessibility](ACCESSIBILITY.md) and [network](LAN_REGRESSION.md) records before G5 review.

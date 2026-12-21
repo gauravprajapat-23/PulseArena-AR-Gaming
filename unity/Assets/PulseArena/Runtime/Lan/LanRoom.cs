@@ -40,7 +40,7 @@ namespace PulseArena
         long now = -1, lastSent, lastSeen, retryUntil, throttleUntil;
         int sequence, revision, failures;
         bool dirty, pending, welcomed;
-        bool recalibrating, localTrackingLost;
+        bool recalibrating, localTrackingLost, localReady;
         int untilImpact = 3000;
         int guardState;
         public int Blocks { get; private set; }
@@ -76,7 +76,9 @@ namespace PulseArena
         public bool Occupied(int id) => id >= 1 && id <= 4 && seats[id].State != 0;
         public bool Online(int id) => Occupied(id) && seats[id].State >= 2;
         public bool Placed(int id) => Occupied(id) && seats[id].State >= 3;
-        public bool Ready(int id) => Occupied(id) && seats[id].State == 4;
+        // A delayed host snapshot cannot re-enable this player after pause or replacement.
+        public bool Ready(int id) => Occupied(id) && seats[id].State == 4 &&
+            (IsHost || id != Self || localReady);
         public int Score(int id) => Occupied(id) ? seats[id].Score : 0;
         public long UpdateAgeMs => Math.Max(0,now-lastSeen);
         public long PeerAgeMs(int id) => IsHost && id > 1 && Online(id) &&
@@ -124,6 +126,7 @@ namespace PulseArena
         void BeginConnect()
         {
             pending = true;
+            localReady = false;
             welcomed = false;
             sequence = 0;
             nonce = null;
@@ -341,6 +344,27 @@ namespace PulseArena
             foreach (int id in dead) Drop(id);
         }
 
+        // Decode validates the packet in isolation. Within a round, even a newer
+        // revision cannot rewind gameplay or substitute a different participant.
+        bool ValidTransition()
+        {
+            if (revision == 0) return true;
+            if ((int)Mode != decoded[13] || Limit != decoded[21] || NameIndex != decoded[22] ||
+                decoded[14] < AlignmentRevision || decoded[1] < Round) return false;
+            if (decoded[1] > Round) return true;
+            if (decoded[2] < (int)Phase || decoded[3] > RemainingMs || decoded[4] < Objective ||
+                decoded[15] > Integrity || decoded[28] < Blocks) return false;
+            // Seat changes and squad swaps are allowed until the match begins.
+            if (Phase == LanPhase.Lobby) return true;
+            for (int i=1;i<=4;i++)
+            {
+                int index = 5+(i-1)*2;
+                if ((decoded[index] != 0) != Occupied(i) || decoded[index+1] < Score(i) ||
+                    decoded[22+i] != (int)Team(i)) return false;
+            }
+            return true;
+        }
+
         void PeerEvent(LanEvent e)
         {
             if (e.Connection != 1 || e.Kind == LanEventKind.Connected) return;
@@ -376,9 +400,8 @@ namespace PulseArena
             if (!welcomed || !Decode(f,decoded) || f[2] != session ||
                 decoded[5+(Self-1)*2] < 2) { Close("Invalid room data"); return; }
             if (decoded[0] <= revision) return;
-            if (revision > 0 && ((int)Mode != decoded[13] || Limit != decoded[21] ||
-                NameIndex != decoded[22] || decoded[14] < AlignmentRevision || decoded[1] < Round))
-            { Close("Invalid room revision"); return; }
+            if (!ValidTransition()) { Close("Invalid room revision"); return; }
+            if (decoded[1] != Round || decoded[14] != AlignmentRevision) localReady = false;
             Mode = (LanMode)decoded[13];
             Limit = decoded[21];
             NameIndex = decoded[22];
@@ -509,6 +532,7 @@ namespace PulseArena
             if (!IsHost)
             {
                 localTrackingLost = false;
+                localReady = false;
                 return Command("Q",quality);
             }
             ApplyPlacement(1,true,quality);
@@ -521,6 +545,7 @@ namespace PulseArena
             if (!IsHost)
             {
                 localTrackingLost = true;
+                localReady = false;
                 return Command("M",0);
             }
             AlignmentRevision++;
@@ -538,6 +563,7 @@ namespace PulseArena
             {
                 // Block local input immediately while old ready snapshots are still in flight.
                 localTrackingLost = !placed;
+                localReady = false;
                 return Command("A",placed ? 1 : 0);
             }
             return true;
@@ -555,7 +581,13 @@ namespace PulseArena
         {
             if (!Connected || localTrackingLost || Phase == LanPhase.Finished || !Placed(Self)) return false;
             if (IsHost) ApplyReady(1,ready);
-            else return Command("R",ready ? 1 : 0);
+            else
+            {
+                // Wait for the host's waiting state if the last placement was ready.
+                if (ready && !localReady && seats[Self].State != 3) return false;
+                localReady = ready;
+                return Command("R",ready ? 1 : 0);
+            }
             return true;
         }
 

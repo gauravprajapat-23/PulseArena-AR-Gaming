@@ -7,7 +7,7 @@ namespace PulseArena
     {
         StoreSession shop;
         AdPolicy ads;
-        bool adConsent, adEligible, pausedApp, lostFocus, betweenMatches, previewAurora, wearAurora;
+        bool adConsent, testEligible, pausedApp, lostFocus, betweenMatches, previewAurora, wearAurora;
         string selectedOffer;
 
 #if DEVELOPMENT_BUILD || PULSE_ARENA_HOST
@@ -28,12 +28,20 @@ namespace PulseArena
 
         internal void UpdateAdPermission(bool eligible,bool consent)
         {
-            adEligible = eligible;
+            // A tester losing eligibility invalidates the entire store connection.
+            // Withdrawing only ad consent still permits a supervised test purchase.
+            if (!eligible && testEligible)
+            {
+                selectedOffer = null;
+                previewAurora = false;
+                shop?.Disconnect();
+            }
+            testEligible = eligible;
             adConsent = consent;
             RefreshAds();
         }
 
-        bool CommerceSafe => onboarded && !settingsFailed && !recoveryBlocked && !resetPending &&
+        bool CommerceSafe => (shop == null || testEligible) && onboarded && !settingsFailed && !recoveryBlocked && !resetPending &&
             !pausedApp && !lostFocus && Application.isFocused && !runActive && lan == null &&
             panel == MenuPanel.None && !waiting && room && !room.IsRunning && !room.IsStarting;
 
@@ -48,13 +56,13 @@ namespace PulseArena
                 if (shell == Shell.Shop && selectedOffer == null) surface = AdSurface.Shop;
                 else if (shell == Shell.Home && betweenMatches) surface = AdSurface.BetweenMatches;
             }
-            ads.Update(Now,surface,adConsent,adEligible,"IN",shop?.AdFree,
+            ads.Update(Now,surface,adConsent,testEligible,"IN",shop?.AdFree,
                 !previewAurora && shop?.Owns(StoreIds.Aurora) == false,true);
         }
 
         void CloseSandbox()
         {
-            adConsent = adEligible = previewAurora = wearAurora = betweenMatches = false;
+            adConsent = testEligible = previewAurora = wearAurora = betweenMatches = false;
             selectedOffer = null;
             ads?.ChangeProvider(null);
             shop?.Close();
@@ -98,7 +106,7 @@ namespace PulseArena
                 Text(new Rect(x,y+65,184,50),owned ? "Aurora owned" : "Shop preview",16,Mint,true);
             }
             else Text(new Rect(x,y+62,504,48),"India · Test store only",16,Mint,true);
-            Text(new Rect(x,y+110,504,48),shop.Notice,16,Gold);
+            Text(new Rect(x,y+110,504,48),testEligible ? shop.Notice : "Test access paused. Saved items still work.",16,Gold);
             if (owned)
             {
                 if (Button(new Rect(x,y+166,246,50),wearAurora ? "Remove Aurora" : "Equip Aurora"))

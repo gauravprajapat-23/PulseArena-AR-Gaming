@@ -29,6 +29,21 @@ namespace PulseArena
         double startDeadline, frameTime, checkAt, anchorDeadline, nextScan;
         long? sensorStamp;
         Vector3 initialAnchor;
+        LabPoint? scanOrigin;
+        const string MovementAlert = "Your phone moved too far. Stay in one spot.";
+
+        // Keep the first tracked position through scanning, asynchronous placement
+        // and gameplay. A fresh position at placement must not hide earlier steps.
+        internal bool MovementDetected
+        {
+            get
+            {
+                if (!IsRunning || !Camera) return false;
+                var p = Camera.transform.position;
+                var here = new LabPoint(p.x,p.y,p.z);
+                return !LabRound.WithinStationaryLimit(scanOrigin ?? here,here);
+            }
+        }
         TrackableId surface;
         double firstHitTime, lastHitTime;
         Vector3 firstHit, markerSample;
@@ -81,6 +96,7 @@ namespace PulseArena
                     frames.currentFacingDirection != CameraFacingDirection.World ||
                     !background.backgroundRenderingEnabled || Now - frameTime > .5)
                     return "Waiting for fresh camera frames.";
+                if (MovementDetected) return MovementAlert;
                 if (placed && (anchor == null || anchor.trackingState != TrackingState.Tracking ||
                     !((anchor.transform.position - initialAnchor).sqrMagnitude <= .15f * .15f)))
                     return "Room alignment changed. Place the arena again.";
@@ -198,7 +214,8 @@ namespace PulseArena
 
         void OnFrame(ARCameraFrameEventArgs args)
         {
-            if (args.timestampNs.HasValue && sensorStamp == args.timestampNs) return;
+            // A late frame must not extend the freshness of an older image.
+            if (sensorStamp.HasValue && (!args.timestampNs.HasValue || args.timestampNs.Value <= sensorStamp.Value)) return;
             sensorStamp = args.timestampNs;
             frameTime = Now;
         }
@@ -234,6 +251,7 @@ namespace PulseArena
                 Fail("Plane or anchor tracking unavailable. Check AR services and retry.");
                 return;
             }
+            if (!placed && MovementDetected) { Fail(MovementAlert); return; }
             if (!IsTracking)
             {
                 HasCandidate = false;
@@ -242,6 +260,11 @@ namespace PulseArena
                 if (!placed && Now > startDeadline)
                     Fail("Cannot track this space. Check lighting, AR services and camera access, then retry.");
                 return;
+            }
+            if (!scanOrigin.HasValue)
+            {
+                var p = Camera.transform.position;
+                scanOrigin = new LabPoint(p.x,p.y,p.z);
             }
             startDeadline = Now + 15;
             if (placed) return;
@@ -418,6 +441,7 @@ namespace PulseArena
         {
             startupId++;
             IsStarting = IsRunning = false;
+            scanOrigin = null;
             ClearPlacement();
             if (frames) frames.frameReceived -= OnFrame;
             if (anchors) anchors.enabled = false;
@@ -431,7 +455,7 @@ namespace PulseArena
         void OnApplicationPause(bool paused)
         {
             suspended = paused;
-            if (paused && IsRunning) Fail("Session interrupted. Check your space before restarting.");
+            if (paused && (IsStarting || IsRunning)) Fail("Session interrupted. Check your space before restarting.");
         }
 
         void OnDisable() => StopRoom();

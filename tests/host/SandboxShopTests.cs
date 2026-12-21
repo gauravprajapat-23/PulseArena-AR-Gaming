@@ -29,6 +29,44 @@ namespace PulseArena.Tests
         }
 
         [Test]
+        public void EligibilityWithdrawalClosesCheckoutAndPreventsReconnect()
+        {
+            using var api = new ShopFixture();
+            TestStore(api);
+            Tap("Aurora · ₹99");
+            Expect("Test buy ₹99");
+            game.UpdateAdPermission(false,true);
+            Draw();
+            Assert.False(GUI.Labels.ContainsKey("Test buy ₹99"));
+            Assert.False(GUI.Labels.ContainsKey("Watch ad · Shop preview only"));
+            Tap("Restore");
+            Tap("Back");
+            Tap("Shop");
+            Assert.AreEqual(1,api.Connects);
+            Assert.Zero(api.Buys);
+            game.UpdateAdPermission(true,false);
+            Draw();
+            Tap("Restore");
+            Expect("Aurora · ₹99");
+            Assert.AreEqual(2,api.Connects);
+            Assert.False(GUI.Labels.ContainsKey("Watch ad · Shop preview only"));
+        }
+
+        [Test]
+        public void EligibilityWithdrawalInvalidatesOldPaymentCallbacksButKeepsSavedAccess()
+        {
+            using var api = new ShopFixture();
+            TestStore(api);
+            api.Send(ShopFixture.Order());
+            game.UpdateAdPermission(false,false);
+            api.Send(ShopFixture.Order(StoreIds.AdFree));
+            Draw();
+            Expect("Equip Aurora");
+            Assert.AreEqual(1,api.Confirms);
+            Assert.IsFalse(File.Exists(Path.Combine(root,StoreIds.AdFree+".test-grant")));
+        }
+
+        [Test]
         public void OfferDetailRequiresConfirmationAndHandlesCancellation()
         {
             using var api = new ShopFixture();

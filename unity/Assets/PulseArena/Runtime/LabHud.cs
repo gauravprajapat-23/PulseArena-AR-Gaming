@@ -260,13 +260,15 @@ namespace PulseArena
 
             var streak = new Rect(14,height-76,140,62);
             Fill(streak, Panel);
-            Text(new Rect(14,height-76,140,31), "Tracking",15,Mint,true);
+            Text(new Rect(14,height-76,140,31), "Tracking",16,Mint,true);
             Text(new Rect(14,height-48,140,30), $"Streak  {round.Streak}",16,Color.white,true);
             var label = new Rect(164,height-76,width-342,62);
             Fill(label, Panel);
-            string hint = Now < feedbackUntil ? feedback : round.Energy < 10 ? "Recharging…" :
+            bool givingFeedback = Now < feedbackUntil;
+            string hint = givingFeedback ? feedback : round.Energy < 10 ? "Recharging…" :
                 locked ? "Locked · Pulse now" : "Aim or tap the prism";
             Text(label, hint, 16, locked ? Gold : Color.white, true);
+            if (givingFeedback) ProfileRepaint();
             var pulse = new Rect(width-168,height-76,154,62);
             Event e = Event.current;
             if (e.type == EventType.MouseDown && e.button == 0)
@@ -295,7 +297,13 @@ namespace PulseArena
             float radius = onTarget ? 13 : 18;
             if (onTarget)
             {
-                // Four corner brackets distinguish lock without relying on hue.
+                // A backing keeps the lock brackets visible against a bright room.
+                for (int i=-1; i<=1; i+=2)
+                    for (int j=-1; j<=1; j+=2)
+                    {
+                        Fill(new Rect(cross.x+i*19-6, cross.y+j*22-3,12,6),Navy);
+                        Fill(new Rect(cross.x+i*22-3, cross.y+j*19-6,6,12),Navy);
+                    }
                 for (int i=-1; i<=1; i+=2)
                     for (int j=-1; j<=1; j+=2)
                     {

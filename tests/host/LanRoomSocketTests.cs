@@ -14,7 +14,7 @@ namespace PulseArena.Tests
         const string Local = "127.0.0.1";
         const string Code = "001234";
 
-        sealed class Party : IDisposable
+        internal sealed class Party : IDisposable
         {
             readonly TcpLanTransport listener = TcpLanTransport.Listen(Local, 0);
             public readonly List<LanRoom> Members = new List<LanRoom>();

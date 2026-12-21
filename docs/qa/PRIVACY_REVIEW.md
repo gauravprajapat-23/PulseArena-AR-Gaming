@@ -1,0 +1,26 @@
+# AR-P09-04 · Persistence and privacy review
+
+20 December 2026 · Host inspection and synthetic tests only. No merged Android manifest, packet capture, actual camera, provider telemetry or device-storage result was available in this run.
+
+## What crosses each boundary
+
+| Boundary | Observation |
+| --- | --- |
+| Camera | [RoomProvider](../../unity/Assets/PulseArena/Runtime/AR/RoomProvider.cs) enables rear-camera rendering after permission and availability checks. Its frame callback uses timestamps for tracking freshness. Raycasts, marker geometry and camera transforms stay in the local play logic. No runtime CPU camera capture, screenshot or HTTP upload path was found in the reviewed game sources. ARCore and OS behavior require a device trace. |
+| LAN | [Discovery](../../unity/Assets/PulseArena/Runtime/Lan/LanDiscovery.cs) uses a query challenge, protocol version and game port. IP addresses are visible to peers. [Room traffic](../../unity/Assets/PulseArena/Runtime/Lan/LanRoom.cs) includes session IDs, challenge, join proof, reconnect ticket, numeric placement confidence, readiness, teams, targets, score and timing. The transport is unencrypted. Use an isolated trusted network. Private addresses alone do not identify trustworthy peers. |
+| Local storage | [Profile and reward formats](../../unity/PROGRESSION.md) include a guest ID, alias, preferences, equipment and dated receipts. Preferences mirror setup and selections. Files contain readable local data. Checksums detect corruption. The [optional test shop](../MONETIZATION.md) keeps signed grants with transaction digests. A local grant is scoped to a guest. |
+| Logs and clipboard | [Trial summaries](../../unity/Assets/PulseArena/Runtime/TrialLog.cs) include a random run ID, build ID and gameplay diagnostics in debug builds. Explicit Copy actions export guest summary or room invite including IP and code. Clipboard copies can outlive reset. Do not share raw logs, credentials or network captures in evidence. |
+
+## Finding and regression
+
+**High · Guest creation could expose previous progress.** Removing both profile copies and legacy preferences while leaving a completed receipt, staged receipt or claim offered a new guest the previous history. All three host cases reproduced before the fix. [GuestController](../../unity/Assets/PulseArena/Runtime/GuestController.cs) now checks for owned solo records before replay or onboarding when there is no recoverable guest. It blocks play, preserves the records and offers retry or confirmed erase. A restored profile can resume the original progress. A valid legacy guest can still migrate. Unrelated files remain untouched. This guard cannot authenticate a restored profile against deliberately transplanted local receipts.
+
+The [six privacy cases](../../tests/host/PrivacyTests.cs) passed. They include staged-write preservation, explicit reset, retry with the original identity, unrelated file handling and a synthetic camera session with two in-memory LAN endpoints. The latter inspected every application message in a Sprint join, placement, hit, score echo and focus loss. It checked the PA3 message shapes, excluded guest identity and storage path, and found no new files. It does not measure SDK traffic. The surrounding host suite also exercises damaged copies, future versions, interrupted resets, linked paths, duplicate rewards and clipboard exclusions.
+
+## Permission review and pending acceptance
+
+[Android setup](../../unity/Assets/Editor/AndroidSetup.cs) requests internet access for LAN sockets. Game runtime permission requests were limited to camera. The [generated-project check](../../unity/Assets/Editor/GeneratedManifestCheck.cs) requires explicit camera prompting, AR metadata and the camera feature. The project scan and four synthetic merged-manifest tests in [test_privacy.py](../../tests/test_privacy.py) passed.
+
+1. When a build is authorized, export the final decoded **merged app** manifest and run `python tools/audit_manifest.py path/to/AndroidManifest.xml`. The [offline checker](../../tools/audit_manifest.py) expects CAMERA and INTERNET, allows VIBRATE and ACCESS_NETWORK_STATE, flags extra permissions for review and checks AR metadata. Inspect the [standard](https://developer.android.com/guide/topics/manifest/uses-permission-element) and [SDK-specific](https://developer.android.com/guide/topics/manifest/uses-permission-sdk-23-element) declarations and actual permission prompts. Review [backup and transfer rules](https://developer.android.com/identity/data/autobackup) even if backup is disabled. Verify reinstall and device transfer do not silently revive erased data.
+2. On each test device compare idle, denied camera, practice, active solo, background and LAN sessions on an isolated test network. Check application and provider traffic separately. Attribute destinations, inspect local payload fields and verify there is no image, room-coordinate, guest or purchase transmission. Uninspectable traffic remains unresolved. Retain only aggregate redacted observations.
+3. Interrupt writes and confirmed reset, restart offline, verify grant and guest isolation, retry recovery and inspect owned files and preferences after erase. Repeat for any separately authorized SDK configuration. Keep physical privacy acceptance pending until these observations exist.
