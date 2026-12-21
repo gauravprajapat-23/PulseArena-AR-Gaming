@@ -266,7 +266,7 @@ namespace PulseArena
 
             string title = shell == Shell.Guest ? "Local profile" : shell == Shell.Permission ?
                 "Camera access" : shell == Shell.Compatibility ? "Device check" : "Play safely";
-            Text(new Rect(x+22,y+12,380,48),title,26,Color.white,true,TextAnchor.MiddleLeft);
+            Text(new Rect(x+22,y+12,shell == Shell.Permission ? 180 : 380,48),title,shell == Shell.Permission ? 22 : 26,Color.white,true,TextAnchor.MiddleLeft);
             if (Button(new Rect(x+416,y+12,120,48),"Back")) { BackShell(); return; }
             if (shell == Shell.Guest)
             {
@@ -297,10 +297,16 @@ namespace PulseArena
                 return;
             }
             bool permission = shell==Shell.Permission;
-            string body = permission ? "The rear camera and motion sensors track a tabletop. Camera images stay out of game messages. Screen practice needs no camera." :
+            if (permission && Button(new Rect(x+204,y+12,204,48),"Google Privacy Policy",false,!waiting))
+            {
+                OpenGooglePrivacy();
+                return;
+            }
+            string body = permission ?
+                "Google Play Services for AR (ARCore) uses the rear camera and motion to track your table. Google collects IDs, usage and diagnostics. Screen practice needs no camera." :
                 $"Memory   {SystemInfo.systemMemorySize} MB   /   {(lowEffects ? "Low effects" : "Standard effects")}   /   30 FPS target";
-            Text(new Rect(x+22,y+66,512,86),body,17,Soft);
-            Text(new Rect(x+22,y+153,512,66),setupHint,16,Gold);
+            Text(new Rect(x+22,y+62,512,98),body,16,Soft);
+            Text(new Rect(x+22,y+163,512,66),setupHint,16,Gold);
             if (permission && permissionDenied)
             {
                 if (Button(new Rect(x+22,y+237,154,56),"Settings",false,!waiting)) room.OpenSettings();

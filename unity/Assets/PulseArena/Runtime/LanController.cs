@@ -323,11 +323,11 @@ namespace PulseArena
                     "Local interface detected · Check for private Wi-Fi" : "No local address detected · Check Wi-Fi or enter an IP",
                     16,Gold,true);
                 Text(new Rect(x+16,y+88,548,80),
-                    "2–4 players on trusted private Wi-Fi or a hotspot. Use one printed marker for Pulse Duel, Arena Circuit or Team Reactor. LAN Sprint uses separate tables.",17,Soft);
+                    "2–4 players on trusted private Wi-Fi or a hotspot. Duel, Circuit and Reactor need one shared marker. See Help & privacy → Safety & setup.",17,Soft);
                 if (Button(new Rect(x+16,y+172,267,60),"Create room",true)) page = NetworkPage.Host;
                 if (Button(new Rect(x+297,y+172,267,60),"Join room")) page = NetworkPage.Join;
                 Text(new Rect(x+16,y+242,548,78),networkHint.Length == 0 ?
-                    "No Internet service needed. Traffic is local and unencrypted. Share the code in person." : networkHint,
+                    "Room data and reconnect tokens are unencrypted. Use trusted Wi-Fi only and share the code in person." : networkHint,
                     16,Gold);
                 return;
             }

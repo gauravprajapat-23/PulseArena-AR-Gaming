@@ -1,5 +1,5 @@
 # Pulse Arena AR — Development Tracker
-**Version 1.10 · 21 December 2026 · AR-P09 host regression complete · Device QA pending · G1–G5 open**
+**Version 1.11 · 21 December 2026 · AR-P10 source review · Device QA pending · G5 blocked**
 
 ## Execution rules
 - Attach evidence before closing a task. Use [verification gates](docs/qa/GATES.md) and the [run template](docs/qa/RECORD.md).
@@ -9,9 +9,10 @@
 - Keep CI, deployment, store publishing and paid services disabled until explicitly approved.
 
 ## Summary
-- Tasks: 79 across 11 phases. 5 verified, 58 host verified, 7 implemented awaiting verification, 2 in progress, 2 blocked and 5 not started.
+- Tasks: 79 across 11 phases. 5 verified, 58 host verified, 7 implemented awaiting verification, 5 in progress, 4 blocked and 0 not started.
 - All eight [AR-P02](docs/qa/evidence/AR-P02.md), seven [AR-P03](docs/qa/evidence/AR-P03.md), eight [AR-P04](docs/qa/evidence/AR-P04.md), seven [AR-P05](docs/qa/evidence/AR-P05.md), nine [AR-P06](docs/qa/evidence/AR-P06.md), six [AR-P07](docs/qa/evidence/AR-P07.md) and seven [AR-P08](docs/qa/evidence/AR-P08.md) tasks have host evidence. The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
 - [AR-P09](docs/qa/evidence/AR-P09.md) covers all eight tasks on the host. Six have host verification. Reference phone measurements and the three-model regression remain in progress. No device acceptance or release clearance has been granted.
+- [AR-P10](docs/qa/evidence/AR-P10.md) has an internal source candidate and draft listing. The signed build, device checks, screenshot captures and acceptance remain pending. Release is on hold.
 
 | Phase | Name | Tasks | Status |
 |---|---|---:|---|
@@ -25,7 +26,7 @@
 | AR-P07 | Progression and offline persistence | 6 | HOST VERIFIED |
 | AR-P08 | Commercial monetization and optional online planning | 7 | HOST VERIFIED |
 | AR-P09 | Safety, security and device QA | 8 | IN PROGRESS |
-| AR-P10 | Release preparation | 5 | NOT STARTED |
+| AR-P10 | Release preparation | 5 | IN PROGRESS |
 
 ## AR-P00 — Product baseline and feasibility
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
@@ -144,11 +145,11 @@
 ## AR-P10 — Release preparation
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
 |---|---|---|---|---|
-| AR-P10-01 | Create internal candidate and release notes | AR-P09-08 | Versioned signed candidate; no publishing | NOT STARTED |
-| AR-P10-02 | Review current Play requirements and legal disclosures | AR-P10-01 | Age, privacy, safety, data safety, assets and billing verified | NOT STARTED |
-| AR-P10-03 | Prepare store listing and original screenshots | AR-P10-02 | Truthful store text, original screenshots, supported claims | NOT STARTED |
-| AR-P10-04 | G5 candidate acceptance | AR-P10-03 | Evidence, tracker, risk list, sign-off and blockers reviewed | NOT STARTED |
-| AR-P10-05 | Request explicit release/CI/deployment approval | AR-P10-04 | No CI, store upload or public release before authorization | NOT STARTED |
+| AR-P10-01 | Create internal candidate and release notes | AR-P09-08 | [0.1.0-rc.1 source archive and notes](docs/release/RELEASE_NOTES.md) verified. Signed Android candidate pending | IN PROGRESS |
+| AR-P10-02 | Review current Play requirements and legal disclosures | AR-P10-01 | [Age, privacy, safety, Data safety, assets and billing review](docs/release/PLAY_REVIEW.md) prepared. Publisher, legal, LAN security and device checks open | IN PROGRESS |
+| AR-P10-03 | Prepare store listing and original screenshots | AR-P10-02 | [Draft listing, artwork and capture plan](docs/release/STORE_LISTING.md) ready. Six prototype previews reviewed. Original phone captures and claim verification pending | IN PROGRESS |
+| AR-P10-04 | G5 candidate acceptance | AR-P10-03 | [Risk and evidence review](docs/release/G5_REVIEW.md) completed. Hold for blockers and sign-off | BLOCKED |
+| AR-P10-05 | Request explicit release/CI/deployment approval | AR-P10-04 | [Approval scope](docs/release/G5_REVIEW.md) drafted. Request unsent pending acceptance. CI, uploads, publication and deployment off | BLOCKED |
 
 ## Gate status
 | Gate | Required output | Status |
@@ -158,7 +159,7 @@
 | G2 | [Three solo modes passed host checks](docs/qa/evidence/AR-P03.md). Physical acceptance and performance pending | IN PROGRESS |
 | G3 | [LAN](docs/qa/evidence/AR-P04.md) and [shared-mode host runs](docs/qa/evidence/AR-P05.md) recorded. Physical calibration, drift and network checks pending | IN PROGRESS |
 | G4 | [UI and content checks](docs/qa/evidence/AR-P06.md) passed on host. [Progression and recovery](docs/qa/evidence/AR-P07.md) passed on host. Device checks pending | IN PROGRESS |
-| G5 | Release candidate acceptance | NOT STARTED |
+| G5 | [Release on hold](docs/release/G5_REVIEW.md) pending security, performance, device, publisher and signed candidate evidence | BLOCKED |
 
 ## Evidence log
 
@@ -174,6 +175,7 @@
 | 20 December 2026 | AR-P07-01 through AR-P07-06 | Linux, temporary files, simulated Unity, loopback and Chromium | 210 C#, 11 Python, 15 JavaScript and 120 browser layouts passed. G4 remains open | [Progression evidence](docs/qa/evidence/AR-P07.md) |
 | 20 December 2026 | AR-P08-01 through AR-P08-07 | Linux, managed SDK references, simulated store and ads, offline room simulation | 271 C#, 11 IAP assertions, 23 Python, 15 JavaScript and 120 browser layouts passed | [Test shop and planning](docs/qa/evidence/AR-P08.md) |
 | 21 December 2026 | AR-P09-01 through AR-P09-08 | Linux, simulated XR, loopback, managed references and Chromium | 315 C#, 36 Python, 15 JavaScript, 11 billing assertions and 240 layouts passed. Physical acceptance pending | [Regression and failure log](docs/qa/evidence/AR-P09.md) |
+| 21 December 2026 | AR-P10-01 through AR-P10-05 | Linux, synthetic XR, loopback, managed references and Chromium | 318 C#, 42 Python, 15 JavaScript, 11 billing assertions and 240 layouts passed. G5 blocked | [Source and release review](docs/qa/evidence/AR-P10.md) |
 
 ## Outstanding validation
 

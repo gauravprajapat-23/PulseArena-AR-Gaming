@@ -151,6 +151,8 @@ namespace UnityEngine
     {
         public static int targetFrameRate;
         public static string persistentDataPath;
+        public static string LastUrl;
+        public static void OpenURL(string url) => LastUrl = url;
         public static void Quit() {}
         public static bool isFocused = true;
         public static string buildGUID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";

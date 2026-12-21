@@ -1,0 +1,21 @@
+Place a crystal above your table in augmented reality. Line it up with your phone and tap Pulse, or tap the crystal directly. Each hit moves the next target. How many can you tag in 60 seconds?
+
+Play solo
+
+Repeat the same course in Target Lab and compare your accuracy. In Drone Defense, protect your reactor through five waves. Watch the countdown, match your tool to each shield and save your guard for an incoming strike. In Core Guardian, wait for the shield to open and fire before it closes again.
+
+Play together in the same room
+
+Connect two to four compatible phones to the same trusted private Wi-Fi network. Each player needs the same game version. Room traffic is unencrypted.
+
+Race in LAN Sprint with a separate arena on each phone. To share a tabletop, use one printed or hand-drawn alignment marker. Find the guide in Help & privacy under Safety & setup. Play a two-player Pulse Duel, race through shapes in Arena Circuit or work together to defend Team Reactor.
+
+Make your mark
+
+Finish solo rounds to earn XP and unlock a skin, a trail and an emblem. Progress stays on your phone. Play as a guest and adjust contrast, motion and sound to suit you.
+
+Before you start
+
+For adults aged 18 and over. Requires an ARCore-compatible Android phone and Google Play Services for AR. The AR modes use your rear camera. Screen practice works without camera access.
+
+Choose a clear, well-lit table in a private space. Stay in one spot and aim only at virtual objects. Keep people out of the camera view. Pause if the table moves, tracking slips or you feel uncomfortable.

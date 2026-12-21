@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="name desc">
+  <title id="name">Pulse Arena AR</title>
+  <desc id="desc">An amber orbit sweeps past a mint and violet prism.</desc>
+  <defs>
+    <radialGradient id="sky" cy=".46" r=".69">
+      <stop stop-color="#6a52ff"/><stop offset=".62" stop-color="#251f74"/><stop offset="1" stop-color="#0b112d"/>
+    </radialGradient>
+    <linearGradient id="ice" x2="0" y2="1">
+      <stop stop-color="#f5fffe"/><stop offset=".55" stop-color="#62ffe5"/><stop offset="1" stop-color="#0ebdec"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="1" x2=".35" y2="1">
+      <stop stop-color="#8cfff0"/><stop offset=".46" stop-color="#09cbd2"/><stop offset="1" stop-color="#0f6edb"/>
+    </linearGradient>
+    <linearGradient id="iris" x2=".24" y2="1">
+      <stop stop-color="#179aff"/><stop offset=".5" stop-color="#1d43e7"/><stop offset="1" stop-color="#b883ff"/>
+    </linearGradient>
+    <linearGradient id="streak">
+      <stop stop-color="#ef659e"/><stop offset=".32" stop-color="#ffb34e"/><stop offset="1" stop-color="#fff8bc"/>
+    </linearGradient>
+    <clipPath id="prism"><path transform="rotate(8 256 256)" d="M256 55 390 216 352 317 256 457 120 279 125 206Z"/></clipPath>
+    <path id="spark" d="M0-24 5-5 23 0 5 5 0 24-5 5-23 0-5-5Z"/>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <circle cx="256" cy="256" r="186" fill="none" stroke="#7265ff" stroke-width="2" opacity=".49"/>
+  <path d="M45 322Q81 239 245 177C412 108 521 140 395 229L399 212C490 142 365 149 248 194Q85 257 45 322" fill="#ff8c77"/>
+  <g transform="rotate(8 256 256)">
+    <path d="M256 55 390 216 352 317 256 457 120 279 125 206Z" fill="#b5fffe" stroke="#c6fffb" stroke-linejoin="round" stroke-width="5"/>
+    <path d="M256 55 390 216 279 239Z" fill="url(#sea)"/>
+    <path d="M256 55 279 239 195 213Z" fill="url(#ice)"/>
+    <path d="M256 55 195 213 125 206Z" fill="#ecfffc"/>
+    <path d="M195 213 279 239 256 457 120 279Z" fill="url(#iris)"/>
+    <path d="M279 239 390 216 352 317 256 457Z" fill="url(#sea)"/>
+    <path d="M125 206 195 213 120 279Z" fill="#54eadf"/>
+    <path d="M195 213 279 239 241 345Z" fill="#92fffb"/>
+    <path d="M256 457 352 317 279 239Z" fill="#364be0"/>
+    <path d="M120 279 241 345 256 457Z" fill="#7534d7"/>
+    <path d="M196 213 125 206 179 194 256 55 203 203 279 239 241 345 266 244Z" fill="#ffffff" opacity=".85"/>
+    <path d="M256 55 286 229 390 216 276 248Z" fill="#d9fffb"/>
+  </g>
+  <path clip-path="url(#prism)" d="M40 325C26 416 212 395 411 235L406 205C170 359 40 373 40 325" fill="#1d1970"/>
+  <path d="M72 275C7 386 241 321 395 212L411 224C273 342-60 450 72 275Z" fill="url(#streak)"/>
+  <path d="M72 275C7 386 241 321 395 212L396 218C240 331 1 394 72 275Z" fill="#fff5bd"/>
+  <circle cx="403" cy="216" r="20" fill="#fff5be"/>
+  <use href="#spark" transform="translate(403 216) scale(1.65)" fill="#fffef3"/>
+  <use href="#spark" transform="translate(119 121)" fill="#9cfff1"/>
+  <use href="#spark" transform="translate(391 371) scale(.76)" fill="#f9d1ff"/>
+  <circle cx="152" cy="95" r="5" fill="#c6fff9"/>
+</svg>

@@ -28,6 +28,67 @@ namespace PulseArena.Tests
         }
 
         [Test]
+        public void LanRiskAndSetupAreVisibleBeforeOpeningAnyRoom()
+        {
+            ReturnHome();
+            Tap("Play Together");
+            Expect("reconnect tokens are unencrypted");
+            Expect("Help & privacy");
+            Expect("Create room");
+            Expect("Join room");
+            Assert.False(room.IsRunning);
+        }
+
+        [Test]
+        public void ProviderNoticePrecedesPermissionAndLinksOnlyOnTap()
+        {
+            Application.LastUrl = null;
+            Permission.callbacks = null;
+            Permission.granted = false;
+            ToCamera();
+            Expect("Google Play Services for AR (ARCore)");
+            Expect("IDs, usage and diagnostics");
+            Assert.IsNull(Application.LastUrl);
+            Assert.IsNull(Permission.callbacks);
+            Tap("Google Privacy Policy");
+            Assert.AreEqual("https://policies.google.com/privacy",Application.LastUrl);
+            Tap("Screen practice");
+            Tap("Space is clear");
+            Tap("Enter arena");
+            Expect("Screen practice");
+            Assert.IsNull(Permission.callbacks);
+            Assert.False(room.IsRunning);
+        }
+
+        [Test]
+        public void PrivacyAndMarkerGuidesWorkBeforeGuestCreation()
+        {
+            FirstVisit();
+            Tap("Back");
+            Tap("Help & privacy");
+            Expect("unencrypted");
+            Tap("AR & data");
+            Expect("Google account ID");
+            Expect("device ID");
+            Tap("ARCore on Google Play");
+            Assert.AreEqual("https://play.google.com/store/apps/details?id=com.google.ar.core",Application.LastUrl);
+            Tap("Google Privacy Policy");
+            Assert.AreEqual("https://policies.google.com/privacy",Application.LastUrl);
+            Tap("Back");
+            Tap("Safety & setup");
+            Tap("Shared marker");
+            Expect("120 mm above O");
+            Expect("120 mm to the right");
+            Tap("Back");
+            Expect("textured table");
+            Tap("Back");
+            Tap("Back");
+            Expect("Play as Guest");
+            Assert.False(room.IsRunning);
+            Assert.IsEmpty(PlayerPrefs.GetString("guestId"));
+        }
+
+        [Test]
         public void StartupCanRetryMissingArtAndDoesNotTrustAnIncompleteGuest()
         {
             GuestStore.Clear(root);
@@ -213,6 +274,7 @@ namespace PulseArena.Tests
             Check();
             foreach (var action in new[] { "I’m 18 or older","Save guest","Allow camera","Continue",
                 "Space is clear","Enter arena","Settings","High contrast · Off","Help & privacy",
+                "AR & data","Back","Safety & setup","Shared marker","Back","Back",
                 "Reset data","Cancel","Back","Back","Progress","Daily missions","Back","Milestones","Back","Equipment",
                 "Shop","Back","Back","Back","Play Together","Create room","Team Reactor",
                 "Name · Orbit","Limit · 4","Back","Join room","Back","Back","Play Solo",

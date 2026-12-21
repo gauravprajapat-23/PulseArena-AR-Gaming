@@ -5,7 +5,7 @@ namespace PulseArena
 {
     public sealed partial class TargetLab
     {
-        enum ProfileTab { Main, Goals, Daily, Support, Erase }
+        enum ProfileTab { Main, Goals, Daily, Support, Marker, Data, Erase }
         ProfileTab profilePage;
         ResultStore.Progress progress;
         string profileNotice;
@@ -27,7 +27,7 @@ namespace PulseArena
         bool BackProfileView()
         {
             if (profilePage == ProfileTab.Main || (shell != Shell.Help && shell != Shell.Progress)) return false;
-            profilePage = ProfileTab.Main;
+            profilePage = profilePage == ProfileTab.Marker ? ProfileTab.Support : ProfileTab.Main;
             profileNotice = "";
             return true;
         }
@@ -38,10 +38,18 @@ namespace PulseArena
                 shell == Shell.Shop ? "Shop" : shell == Shell.Settings ? "Settings" : "Help & privacy";
             if (profilePage == ProfileTab.Erase) heading = "Reset this guest?";
             if (profilePage == ProfileTab.Support) heading = "Play safely";
+            if (profilePage == ProfileTab.Marker) heading = "Shared marker";
+            if (profilePage == ProfileTab.Data) heading = "AR & data";
             if (profilePage == ProfileTab.Goals) heading = "Solo milestones";
             if (profilePage == ProfileTab.Daily) heading = "Daily missions";
             x += 26;
-            Text(new Rect(x,y+8,364,48),heading,24,Mint,true,TextAnchor.MiddleLeft);
+            bool showData = shell == Shell.Help && profilePage == ProfileTab.Main;
+            Text(new Rect(x,y+8,showData ? 210 : 364,48),heading,24,Mint,true,TextAnchor.MiddleLeft);
+            if (showData && Button(new Rect(x+216,y+8,160,48),"AR & data"))
+            {
+                profilePage = ProfileTab.Data;
+                return;
+            }
             if (Button(new Rect(x+388,y+8,116,48),"Back")) { BackShell(); return; }
             if (shell == Shell.Help) { PrivacyMenu(x,y); return; }
             if (!onboarded) return;
@@ -187,8 +195,27 @@ namespace PulseArena
             { profileNotice = "Could not copy. Check storage and clipboard access."; }
         }
 
+        // Only open fixed provider destinations on an explicit user tap, outside play.
+        static void OpenGooglePrivacy() => Application.OpenURL("https://policies.google.com/privacy");
+
         void PrivacyMenu(float x,float y)
         {
+            if (profilePage == ProfileTab.Data)
+            {
+                Text(new Rect(x,y+60,504,176),
+                    "Google provides Google Play Services for AR (ARCore). It processes camera and motion data for tracking. Google collects a Google account ID when signed in or a device ID otherwise, plus AR usage and performance diagnostics for analytics.\n\nReset clears local game data only. Google manages its own data under the Google Privacy Policy.",16,Soft,false,TextAnchor.MiddleLeft);
+                if (Button(new Rect(x,y+246,244,48),"Google Privacy Policy")) OpenGooglePrivacy();
+                if (Button(new Rect(x+256,y+246,248,48),"ARCore on Google Play"))
+                    Application.OpenURL("https://play.google.com/store/apps/details?id=com.google.ar.core");
+                return;
+            }
+            if (profilePage == ProfileTab.Marker)
+            {
+                Text(new Rect(x,y+60,504,176),
+                    "On A4 paper, draw a dot labelled O near the bottom left. Measure from its centre. Draw F exactly 120 mm above O and R exactly 120 mm to the right of O.\n\nLay the sheet flat. Keep 30 cm clear around O. Everyone uses the same sheet. Without moving it, aim at O, F, R, then O again. Realign if it shifts.",16,Soft,false,TextAnchor.MiddleLeft);
+                if (Button(new Rect(x,y+246,504,48),"Safety & setup")) BackProfileView();
+                return;
+            }
             if (profilePage == ProfileTab.Erase && savedGuest != null)
             {
                 Text(new Rect(x,y+70,504,100),
@@ -203,11 +230,12 @@ namespace PulseArena
             {
                 Text(new Rect(x,y+62,504,166),
                     "Use a clear private space and stay in one spot. Aim only at virtual objects. Pause if tracking slips or you feel unwell.\n\nAR needs a supported phone, current AR services, camera access and a well-lit textured table. If a marker moves, tell everyone and realign.",16,Soft,false,TextAnchor.MiddleLeft);
-                if (Button(new Rect(x,y+246,504,48),"Privacy and data")) BackProfileView();
+                if (Button(new Rect(x,y+246,244,48),"Shared marker")) profilePage = ProfileTab.Marker;
+                if (Button(new Rect(x+256,y+246,248,48),"Privacy and data")) BackProfileView();
                 return;
             }
             Text(new Rect(x,y+62,504,126),
-                "ARCore processes camera and motion input for tracking. The game sends no images or room coordinates. Guest settings and solo results stay on this device.\n\nLAN rooms exchange game state over unencrypted local connections. Use trusted Wi-Fi.",16,Soft,false,TextAnchor.MiddleLeft);
+                "Google Play Services for AR (ARCore) tracks the table. See AR & data for Google’s privacy policy. Guest settings and solo results are saved locally.\n\nLAN peers see network addresses and game state on unencrypted connections. Use trusted Wi-Fi.",16,Soft,false,TextAnchor.MiddleLeft);
             Text(new Rect(x,y+190,504,48),profileNotice.Length > 0 ? profileNotice :
                 onboarded ? "Copy includes your name, equipment and solo totals." : "No account or cloud save is required.",16,Gold);
             if (Button(new Rect(x,y+246,onboarded ? 160 : savedGuest == null ? 504 : 332,48),"Safety & setup"))

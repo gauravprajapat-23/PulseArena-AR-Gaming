@@ -20,3 +20,7 @@ AR-P03 · 19 December 2026 · Pulse Arena project. The [four hull designs](unity
 The AR-P08 Aurora accents are original procedural artwork. Host compilation used Unity IAP 5.6.2 and Google Mobile Ads for Unity 11.7.0 outside the project. The repository includes only original adapter source. Review SDK licenses, transitive dependencies, privacy disclosures and attribution before any distribution. See the [billing](docs/BILLING_SANDBOX.md) and [ads](docs/AD_POLICY.md) test guides.
 
 For each future asset, record the author, origin URL, version, license, attribution text and redistribution rights before merging. Never commit a paid asset or signing key to this repository without the appropriate rights and storage controls.
+
+### AR-P10 review artwork
+
+Pulse Arena project · 21 December 2026 · 0.1.0-rc.1. The [icon](docs/release/artwork/icon.svg) and [feature graphic](docs/release/artwork/feature.svg) were drawn for this repository with vector primitives. The [review sheet](docs/release/PREVIEWS.md) comes from the project's original browser prototype using synthetic game state. No external artwork was imported. These assets retain the private project terms above. Name clearance, promotional rights and distribution approval are pending.
