@@ -10,6 +10,8 @@
 
 For each run record the exact hardware, OS, AR service, build ID, source commit, light and surface category in a [run record](RECORD.md). Use a clear private space and stay stationary. Reserve a fourth certified handset for M17–18. Mark those rows blocked if unavailable. Use an isolated router and repeat the LAN sequence on a hotspot without internet. Rotate host and peer roles. Include manual IP entry as well as discovery.
 
+Before M11 verify the secure setup in [AR-P10B](evidence/AR-P10B.md). Compare keys, try an incorrect key, change the host between sessions and check both TLS connections on rejoin. Record only redacted results. Capture latency under shared Wi-Fi loss, traffic volume and battery cost. Add a three-player Reactor run alongside M15–16 for the affected retry case.
+
 ## Sequence and expected results
 
 | ID | Scenario | Required observation |

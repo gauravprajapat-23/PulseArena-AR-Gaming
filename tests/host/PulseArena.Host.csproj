@@ -5,6 +5,15 @@
     <DefineConstants>$(DefineConstants);UNITY_ANDROID;PULSE_ARENA_HOST</DefineConstants>
     <PulseArenaAssets>../../unity/Assets/PulseArena</PulseArenaAssets>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(UnityMonoSecurityPath)' != ''">
+    <DefineConstants>$(DefineConstants);PULSE_ARENA_MONO_IDENTITY</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UnityMonoSecurityPath)' != ''">
+    <Reference Include="Mono.Security">
+      <HintPath>$(UnityMonoSecurityPath)</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="NUnit" Version="3.14.0" />
     <PackageReference Include="NUnitLite" Version="3.14.0" />
@@ -27,6 +36,7 @@
     <Compile Include="$(PulseArenaAssets)/Runtime/TargetLab.cs" Link="Runtime/TargetLab.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/LabHud.cs" Link="Runtime/LabHud.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Lan/LanTransport.cs" Link="Runtime/LanTransport.cs" />
+    <Compile Include="$(PulseArenaAssets)/Runtime/Lan/RedundantLanTransport.cs" Link="Runtime/Lan/RedundantLanTransport.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Lan/LanDiscovery.cs" Link="Runtime/LanDiscovery.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Lan/LanProtocol.cs" Link="Runtime/LanProtocol.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Rules/SharedFrame.cs" Link="Runtime/Rules/SharedFrame.cs" />

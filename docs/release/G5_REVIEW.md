@@ -1,15 +1,15 @@
 # G5 decision · Hold release
 
-**21 December 2026 · AR-P10-04 and AR-P10-05 · 0.1.0-rc.1**
+**21 December 2026 · AR-P10-04 and AR-P10-05 · 0.1.0-rc.2**
 
-The [source snapshot](candidate.json) is available for private review. G5 acceptance is blocked. There is no signed candidate, release sign-off or permission to distribute. The [host record](../qa/evidence/AR-P10.md) and [tracker](../../DEVELOPMENT_TRACKER.md) document the work that can be evaluated today.
+The [source snapshot](candidate.json) is available for private review. G5 acceptance is blocked. There is no signed candidate, release sign-off or permission to distribute. The [initial review](../qa/evidence/AR-P10.md), [LAN retest](../qa/evidence/AR-P10B.md) and [tracker](../../DEVELOPMENT_TRACKER.md) document the work that can be evaluated today.
 
 ## Open risks and required evidence
 
 | Priority and owner | Finding | Evidence to close |
 | --- | --- | --- |
-| Release blocker · Networking | Room traffic carries a reconnect credential in cleartext. A peer on the network could see it. The room screen warns players. | Protect sensitive transfers with a reviewed transport and verify on actual devices, or remove the affected feature from the distribution build. Repeat the [traffic audit](../qa/PRIVACY_REVIEW.md), update the listing and [Data safety worksheet](DATA_SAFETY.md). |
-| High · Multiplayer QA | In the [retry simulation](../qa/LAN_REGRESSION.md), three-player Circuit and Reactor each reach 220 ms p95. | Investigate delay with representative phone and network conditions. Record at least 100 validated echoes per scenario, including retries, on a private router and hotspot. Require p95 below 200 ms and evidence of correct convergence. |
+| Release blocker · Networking | [AR-P10B](../qa/evidence/AR-P10B.md) replaced plaintext game transport with pinned TLS. Native provider compatibility and traffic remain unverified. | Verify both connections on devices, including wrong keys, interrupted setup, dual-link reconnect and disclosure of discovery metadata. Repeat the [traffic audit](../qa/PRIVACY_REVIEW.md), update the listing and [Data safety worksheet](DATA_SAFETY.md). |
+| High · Multiplayer QA | In the [retry simulation](../qa/LAN_REGRESSION.md), three-player Circuit and Reactor improved from 220 ms to 120 ms p95. Two connections increase traffic and can stall together. | Measure latency, traffic and thermal cost under shared loss. Record at least 100 validated echoes per scenario, including retries, on a private router and hotspot. Require p95 below 200 ms and evidence of correct convergence. |
 | Release blocker · QA | [G1–G4](../qa/GATES.md) lack physical acceptance. Critical defects and data loss remain unassessed on phones. | Complete tracking, interruption, safety, airplane-mode solo, shared calibration, native accessibility and recovery checks. Run the [20-match matrix](../qa/DEVICE_REGRESSION.md) on the [three models](../DEVICES.md). Preserve failures and reruns. Verify zero critical defects and zero data loss. |
 | High · Performance QA | No measured sustained frame rate, local input latency, memory, heat or crash-free rate. | Attach [10-minute solo and LAN measurements and 15-minute thermal run](../qa/PERFORMANCE.md). Report beta population, sessions, crashes and observation period. Compare each result with the [PRD](../../PULSE_ARENA_AR_PRD.md). |
 | Release blocker · Build owner | No signed AAB or verified identity. The source digest cannot identify an Android binary. | After separate authorization, confirm package and version history, use approved key custody, record the exact commit, AAB digest and certificate fingerprint. Check signing, 16 KB compatibility, merged manifest, device filtering and all resolved SDKs against the [Play review](PLAY_REVIEW.md). Never record keys or passwords. |

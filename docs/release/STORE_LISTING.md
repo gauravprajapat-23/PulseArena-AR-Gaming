@@ -10,7 +10,7 @@ The text describes the default Unity game. Native screenshots, hardware verifica
 | --- | --- | ---: |
 | Name | [title.txt](listing/en-IN/title.txt) | 14 / 30 |
 | Short description | [short.txt](listing/en-IN/short.txt) | 78 / 80 |
-| Full description | [full.txt](listing/en-IN/full.txt) | 1,573 / 4,000 |
+| Full description | [full.txt](listing/en-IN/full.txt) | 1,597 / 4,000 |
 
 Counts include paragraph breaks and exclude the final file newline. Keep the three text fields separate. The [listing setup guide](https://support.google.com/googleplay/android-developer/answer/9859152?hl=en) defines their limits and requires a contact email. Listing details are shared across tracks. Check translations, metadata and assets together against the [metadata policy](https://support.google.com/googleplay/android-developer/answer/9898842?hl=en) after any change.
 
@@ -32,7 +32,7 @@ Counts include paragraph breaks and exclude the final file newline. Keep the thr
 | 05 | Progress → Daily missions after a saved solo round | Daily missions track completed rounds and waves, with a credit reward ready to claim. |
 | 06 | Equipment with Vesper selected after one completed Target Lab round | The equipment screen previews the Vesper skin unlocked by finishing Target Lab. |
 
-1. After separate build and hardware approval, capture from the candidate using an OS screenshot on a compatible phone in landscape. Use a clean, consented tabletop, a synthetic guest and a trusted test network. Keep people, identifying reflections, private documents, notifications, room codes, IP addresses and debug overlays out of frame.
+1. After separate build and hardware approval, capture from the candidate using an OS screenshot on a compatible phone in landscape. Use a clean, consented tabletop, a synthetic guest and a trusted test network. Keep people, identifying reflections, private documents, notifications, room codes, host keys, IP addresses and debug overlays out of frame.
 2. Save originals privately outside Git. Record the source commit, build ID, phone model, OS, game language, screen path, pixel dimensions, byte size, capture date and reviewer decision for each slot. A missing camera layer, clipped control or identifying detail calls for a fresh capture. Preserve the full game view. Avoid cropping the HUD, stretching, staged composites or fabricated camera imagery.
 3. Review each file at listing thumbnail size and full resolution. Reconcile the alt text with the actual shot and keep it within 140 characters. Browser previews, renders and mock purchases are excluded. Remove any unsupported claim or capture before seeking review.
 4. Review the original store icon separately (512 × 512, 32-bit PNG with alpha, at most 1,024 KB) and feature graphic (1,024 × 500, JPEG or opaque 24-bit PNG). Check the [icon specifications](https://developer.android.com/distribute/google-play/resources/icon-design-specifications) and confirm ownership. Omit ranking badges, prices and promotional overlays. No tablet or foldable images are proposed without matching hardware evidence.

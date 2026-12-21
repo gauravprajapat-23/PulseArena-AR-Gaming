@@ -1,0 +1,8 @@
+<linker>
+  <assembly fullname="Mono.Security">
+    <type fullname="Mono.Security.X509.X509Builder" preserve="all" />
+    <type fullname="Mono.Security.X509.X509CertificateBuilder" preserve="all" />
+    <type fullname="Mono.Security.X509.X509Certificate" preserve="all" />
+    <type fullname="Mono.Security.X509.PKCS12" preserve="all" />
+  </assembly>
+</linker>

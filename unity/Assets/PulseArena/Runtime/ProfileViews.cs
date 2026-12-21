@@ -235,7 +235,7 @@ namespace PulseArena
                 return;
             }
             Text(new Rect(x,y+62,504,126),
-                "Google Play Services for AR (ARCore) tracks the table. See AR & data for Google’s privacy policy. Guest settings and solo results are saved locally.\n\nLAN peers see network addresses and game state on unencrypted connections. Use trusted Wi-Fi.",16,Soft,false,TextAnchor.MiddleLeft);
+                "Google Play Services for AR (ARCore) tracks the table. See AR & data for Google’s privacy policy. Guest settings and solo results are saved locally.\n\nNearby discovery is unencrypted. TLS protects room traffic. Check the host key in person.",16,Soft,false,TextAnchor.MiddleLeft);
             Text(new Rect(x,y+190,504,48),profileNotice.Length > 0 ? profileNotice :
                 onboarded ? "Copy includes your name, equipment and solo totals." : "No account or cloud save is required.",16,Gold);
             if (Button(new Rect(x,y+246,onboarded ? 160 : savedGuest == null ? 504 : 332,48),"Safety & setup"))

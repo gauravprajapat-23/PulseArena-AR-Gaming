@@ -1,4 +1,4 @@
-# Pulse Arena AR · Internal candidate 0.1.0-rc.1
+# Pulse Arena AR · Internal candidate 0.1.0-rc.2
 
 **21 December 2026 · Source review only · HOLD**
 Package `com.gamingworld.pulsearena` · Existing Unity version `0.1.0` · Android version code `1` · ARM64 · Minimum API 26 · Target API 36
@@ -9,9 +9,11 @@ The source review label distinguishes this snapshot from the version shown by An
 
 Place a virtual arena on your table. Tag crystals in Target Lab, defend your reactor through five waves or challenge the Core Guardian. Play as a guest, earn cosmetic gear and adjust contrast, motion and sound. Screen practice works without camera access.
 
-For local games, use two to four compatible phones on trusted Wi-Fi. LAN Sprint uses independent placements. Duel, Circuit and Reactor share a marker. Find the drawing guide in Help & privacy under Safety & setup. Local room traffic is unencrypted.
+For local games, use two to four compatible phones on trusted Wi-Fi. LAN Sprint uses independent placements. Duel, Circuit and Reactor share a marker. Find the drawing guide in Help & privacy under Safety & setup. Check the host key on both phones before connecting. Discovery is visible to the local network.
 
 ## Changes for reviewers
+
+- [AR-P10B](../qa/evidence/AR-P10B.md) adds a fresh host key, pinned TLS and simultaneous delivery over two connections. All phones need this version. Review the new **Verify host** step and retest LAN traffic and battery use on hardware.
 
 - Camera setup now explains Google’s AR processing before the permission request. Help & privacy includes provider details and user-initiated links.
 - A ruler and A4 paper are enough to reproduce the shared reference. The room menu points players to the guide and explains the network risk.
@@ -19,11 +21,11 @@ For local games, use two to four compatible phones on trusted Wi-Fi. LAN Sprint 
 
 ## Limits and rollback
 
-The [G5 review](G5_REVIEW.md) records the open security, performance, device, legal and distribution checks. The player-facing text is a draft for internal review only. There is no deployed version to roll back. For a source comparison use a separate clean checkout of [AR-P09](https://github.com/gauravprajapat-23/PulseArena-AR-Gaming/commit/8dd1cc2489f2561842f1e417504277bf89f5b4fc). Preserve saves and failed evidence. Do not downgrade a populated device or replace a signed artifact under an existing version code.
+The [G5 review](G5_REVIEW.md) records the open security, performance, device, legal and distribution checks. The player-facing text is a draft for internal review only. There is no deployed version to roll back. The previous [AR-P10 snapshot](https://github.com/gauravprajapat-23/PulseArena-AR-Gaming/commit/f397cba7a0eeb66ec0c15694dba8c9e0c3c9e03b) retains the rc.1 record for comparison. Keep its unencrypted transport out of distribution. Preserve saves and failed evidence. Do not downgrade a populated device or replace a signed artifact under an existing version code.
 
 ## Reproduce the internal source snapshot
 
-Use Git and Python 3.10+ in a clean checkout of the AR-P10 commit, before opening Unity.
+Use Git and Python 3.10+ in a clean checkout of the AR-P10B commit, before opening Unity.
 
 ~~~sh
 python tools/release_review.py

@@ -10,7 +10,7 @@ Choose **Play Solo** for the mode list. **Guided defense** teaches the first wav
 
 The [native Android project](unity/README.md) uses Unity, AR Foundation and ARCore. It supports aiming with the phone and directly tapping the prism. The [WebXR experiment](prototype/target-lab/) is also available for a browser trial. Both use original geometry.
 
-**Play Together** requires PA3 on all phones and offers [Pulse Duel, Arena Circuit and Team Reactor](unity/SHARED_AR.md) on a shared table using an [A4 marker](unity/SharedMarker.svg). [LAN Sprint](unity/LAN.md) keeps separate placements. Use trusted private Wi-Fi. [Host verification](docs/qa/evidence/AR-P05.md) covers synthetic tracking and local sockets. Handset validation remains pending.
+**Play Together** requires the same secure room version on all phones and offers [Pulse Duel, Arena Circuit and Team Reactor](unity/SHARED_AR.md) on a shared table using an [A4 marker](unity/SharedMarker.svg). [LAN Sprint](unity/LAN.md) keeps separate placements. Use trusted private Wi-Fi. [Host verification](docs/qa/evidence/AR-P05.md) covers synthetic tracking and local sockets. Handset validation remains pending.
 
 ## Offline progress
 
@@ -22,13 +22,13 @@ Choose **Home → Progress** to claim daily missions and lifetime milestones. Sa
 
 ## Safety and QA
 
-The [AR-P09 regression report](docs/qa/evidence/AR-P09.md) covers safety, LAN, privacy, accessibility, optional commerce and 20 sequential matches on the host. The [device matrix](docs/qa/DEVICE_REGRESSION.md) and [performance protocol](docs/qa/PERFORMANCE.md) are ready for later hardware testing. Three-player Circuit and Reactor still exceed the LAN latency target in the simulated retry case.
+The [AR-P09 regression report](docs/qa/evidence/AR-P09.md) covers safety, LAN, privacy, accessibility, optional commerce and 20 sequential matches on the host. The [device matrix](docs/qa/DEVICE_REGRESSION.md) and [performance protocol](docs/qa/PERFORMANCE.md) are ready for later hardware testing. [AR-P10B](docs/qa/evidence/AR-P10B.md) adds encrypted rooms and in-person host verification. Two connections carry each player's messages. Three-player Circuit and Reactor retry p95 fell from 220 ms to 120 ms in simulation. Real Wi-Fi latency, traffic and battery cost remain unmeasured.
 
 ## Internal source review
 
-[AR-P10](docs/qa/evidence/AR-P10.md) prepared version 0.1.0-rc.1 for private source review. Run `python tools/release_review.py` in a clean checkout to check the recorded snapshot. See the [release notes](docs/release/RELEASE_NOTES.md), [listing draft](docs/release/STORE_LISTING.md) and [prototype previews](docs/release/PREVIEWS.md).
+[AR-P10](docs/qa/evidence/AR-P10.md) prepared the first source review. AR-P10B updates the private review snapshot to 0.1.0-rc.2. Run `python tools/release_review.py` in a clean checkout to check the recorded snapshot. See the [release notes](docs/release/RELEASE_NOTES.md), [listing draft](docs/release/STORE_LISTING.md) and [prototype previews](docs/release/PREVIEWS.md).
 
-**Release is on hold.** Local room traffic includes unencrypted reconnect credentials. Use isolated, trusted networks only for testing. The [G5 decision](docs/release/G5_REVIEW.md) records this and the other blockers. In the game, open **Help & privacy → AR & data** for provider details or **Safety & setup → Shared marker** for drawing instructions.
+**Release is on hold.** Check the host key in person. Discovery is visible on the LAN. Room encryption and reconnect still need Android verification. Use isolated, trusted networks only for testing. The [G5 decision](docs/release/G5_REVIEW.md) records this and the other blockers. In the game, open **Help & privacy → AR & data** for provider details or **Safety & setup → Shared marker** for drawing instructions.
 
 ## Build and test native Target Lab
 

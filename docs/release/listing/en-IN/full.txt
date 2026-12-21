@@ -6,7 +6,7 @@ Repeat the same course in Target Lab and compare your accuracy. In Drone Defense
 
 Play together in the same room
 
-Connect two to four compatible phones to the same trusted private Wi-Fi network. Each player needs the same game version. Room traffic is unencrypted.
+Connect two to four compatible phones to the same trusted private Wi-Fi network. Each player needs the same game version. Compare the host key on both screens before joining.
 
 Race in LAN Sprint with a separate arena on each phone. To share a tabletop, use one printed or hand-drawn alignment marker. Find the guide in Help & privacy under Safety & setup. Play a two-player Pulse Duel, race through shapes in Arena Circuit or work together to defend Team Reactor.
 

@@ -43,7 +43,8 @@ def archive(files):
         for name, content in sorted(files.items()):
             path = PurePosixPath(name)
             if (not path.is_relative_to("unity") or ".." in path.parts or "\\" in name
-                    or path.suffix not in EXTENSIONS or str(path) != name):
+                    or str(path) != name or (path.suffix not in EXTENSIONS
+                    and name != "unity/Assets/PulseArena/Runtime/Lan/link.xml")):
                 raise ValueError("Unexpected source path " + name)
             entry = ZipInfo(name)
             entry.create_system = 3

@@ -2,7 +2,7 @@
 
 **21 December 2026 · G5 review 01 · HOLD**
 
-The private branch `development/ar-p10` starts at [AR-P09 on main](https://github.com/gauravprajapat-23/PulseArena-AR-Gaming/commit/8dd1cc2489f2561842f1e417504277bf89f5b4fc). This record covers the [0.1.0-rc.1 source snapshot](../../release/candidate.json). No Unity import, Android build, signing, phone trial, Play submission, CI, deployment or publication took place.
+The private branch `development/ar-p10` starts at [AR-P09 on main](https://github.com/gauravprajapat-23/PulseArena-AR-Gaming/commit/8dd1cc2489f2561842f1e417504277bf89f5b4fc). This record covers the [0.1.0-rc.1 source snapshot](https://github.com/gauravprajapat-23/PulseArena-AR-Gaming/blob/f397cba7a0eeb66ec0c15694dba8c9e0c3c9e03b/docs/release/candidate.json). No Unity import, Android build, signing, phone trial, Play submission, CI, deployment or publication took place.
 
 | Task | Work reviewed on the host | What remains |
 | --- | --- | --- |

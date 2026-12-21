@@ -56,10 +56,10 @@ def check_unity_assets():
 
 def main():
     tracker = read('DEVELOPMENT_TRACKER.md')
-    tasks = rows(tracker, r'AR-P\d\d-\d\d')
-    phases = rows(tracker, r'AR-P\d\d')
-    require(len(tasks) >= 79 and len(phases) >= 11, 'missing tasks or phases')
-    counts = Counter(task[:6] for task in tasks)
+    tasks = rows(tracker, r'AR-P\d\d[A-Z]?-\d\d')
+    phases = rows(tracker, r'AR-P\d\d[A-Z]?')
+    require(len(tasks) >= 83 and len(phases) >= 12, 'missing tasks or phases')
+    counts = Counter(task.rsplit('-', 1)[0] for task in tasks)
     require(set(counts) == set(phases), 'unknown phase')
     for phase, fields in phases.items():
         require(counts[phase] == int(fields[1]), phase + ' count')

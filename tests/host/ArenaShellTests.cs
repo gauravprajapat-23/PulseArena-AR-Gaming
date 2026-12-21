@@ -32,11 +32,85 @@ namespace PulseArena.Tests
         {
             ReturnHome();
             Tap("Play Together");
-            Expect("reconnect tokens are unencrypted");
+            Expect("TLS encrypts room data and reconnect tokens");
+            Expect("discovery is unencrypted");
             Expect("Help & privacy");
             Expect("Create room");
             Expect("Join room");
             Assert.False(room.IsRunning);
+        }
+
+        [Test]
+        public void CancellingHostKeyPreparationReturnsToMenuWithoutListening()
+        {
+            ReturnHome();
+            Tap("Play Together");
+            Tap("Create room");
+            GUI.NextText = "192.168.1.27";
+            Draw();
+            Tap("Open private room");
+            Expect("Preparing a private host key");
+            Tap("Back");
+            Advance(4);
+            Expect("Join room");
+            Assert.False(room.IsRunning);
+        }
+
+        [Test]
+        public void PastedInviteRequiresInPersonVerificationAndClearsOnLeave()
+        {
+            ReturnHome();
+            Tap("Play Together");
+            Tap("Join room");
+            const string pin = "0123456789abcdef0123456789abcdef";
+            GUIUtility.systemCopyBuffer = "PulseArena-TLS 192.168.1.27 001234 " + pin;
+            Tap("Paste invite");
+            Expect("Check the host key");
+            Expect("192.168.1.27");
+            Expect("001234");
+            Expect("0123 4567 89AB CDEF 0123 4567 89AB CDEF");
+            Tap("Back");
+            Tap("Verify host");
+            Expect("Host key uses");
+            GUI.NextText = pin.Substring(1);
+            Draw();
+            Tap("Connect");
+            Expect("Verify host");
+            GUI.NextText = "0123 4567 89ab cdef 0123 4567 89ab cdef";
+            Draw();
+            Expect("0123 4567 89AB CDEF 0123 4567 89AB CDEF");
+            Tap("Back");
+            Tap("Back");
+            Tap("Join room");
+            Tap("Verify host");
+            Expect("Paste invite");
+            Assert.False(room.IsRunning);
+            GUIUtility.systemCopyBuffer = "";
+        }
+
+        [Test]
+        public void BadInvitesDoNotStartAConnection()
+        {
+            ReturnHome();
+            Tap("Play Together");
+            Tap("Join room");
+            const string pin = "0123456789abcdef0123456789abcdef";
+            foreach (var text in new[] { "", "PulseArena-TLS 192.168.1.1 123456",
+                "PulseArena-TLS 127.0.0.1 123456 " + pin,
+                "PulseArena-TLS 8.8.8.8 123456 " + pin,
+                "PulseArena-TLS 192.168.1.1 12345x " + pin,
+                "PulseArena-TLS 192.168.1.1 123456 " + pin.Replace("f","g"),
+                "PulseArena-TLS 192.168.1.1 123456 " + pin + " extra",
+                new string('x',100) })
+            {
+                GUIUtility.systemCopyBuffer = text;
+                Tap("Paste invite");
+                Expect("Invalid invite");
+                Tap("Verify host");
+                Expect("Join room");
+            }
+            Assert.False(room.IsRunning);
+            GUIUtility.systemCopyBuffer = "";
         }
 
         [Test]
@@ -66,7 +140,8 @@ namespace PulseArena.Tests
             FirstVisit();
             Tap("Back");
             Tap("Help & privacy");
-            Expect("unencrypted");
+            Expect("discovery is unencrypted");
+            Expect("TLS protects room traffic");
             Tap("AR & data");
             Expect("Google account ID");
             Expect("device ID");
@@ -277,10 +352,17 @@ namespace PulseArena.Tests
                 "AR & data","Back","Safety & setup","Shared marker","Back","Back",
                 "Reset data","Cancel","Back","Back","Progress","Daily missions","Back","Milestones","Back","Equipment",
                 "Shop","Back","Back","Back","Play Together","Create room","Team Reactor",
-                "Name · Orbit","Limit · 4","Back","Join room","Back","Back","Play Solo",
+                "Name · Orbit","Limit · 4","Back","Join room","Paste invite","Back","Back","Back","Play Solo",
                 "Guided defense","Gear · Tide","Back","I’m 18+ and ready" })
             {
+                if (action == "Paste invite")
+                    GUIUtility.systemCopyBuffer = "PulseArena-TLS 192.168.1.27 001234 0123456789abcdef0123456789abcdef";
                 Tap(action);
+                if (action == "Paste invite")
+                {
+                    GUIUtility.systemCopyBuffer = "";
+                    Expect("Check the host key");
+                }
                 Check();
             }
             Place();

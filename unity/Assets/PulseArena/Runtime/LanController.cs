@@ -1,6 +1,8 @@
 using System;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace PulseArena
@@ -8,12 +10,14 @@ namespace PulseArena
     // LAN Sprint shares a logical objective. Each phone places its own local AR anchor.
     public sealed partial class TargetLab
     {
-        enum NetworkPage { Landing, Host, Join, Room, Teams }
+        enum NetworkPage { Landing, Host, Join, Verify, Room, Teams }
         NetworkPage page;
         LanRoom lan;
+        Task<X509Certificate2> preparingHost;
         LanDiscovery finder;
         string[] addresses = Array.Empty<string>();
-        string localIp = "", remoteIp = "", entryCode = "", networkHint = "";
+        string localIp = "", remoteIp = "", entryCode = "", hostPin = "", networkHint = "";
+        string hostKeyLabel = "";
         int addressIndex, foundIndex, visibleTarget, placementRound;
         bool scanning, placed;
         int selectedLimit = 4, roomName;
@@ -26,13 +30,15 @@ namespace PulseArena
 
         static bool SocketFailure(Exception e) => e is SocketException || e is NetworkInformationException ||
             e is NotSupportedException || e is NotImplementedException || e is ArgumentException ||
+            e is System.Security.Cryptography.CryptographicException || e is System.IO.IOException ||
+            e is System.Security.Authentication.AuthenticationException ||
             e is System.Security.SecurityException || e is UnauthorizedAccessException;
 
         void EnterLan()
         {
             panel = MenuPanel.Lan;
             page = NetworkPage.Landing;
-            localIp = remoteIp = entryCode = networkHint = "";
+            localIp = remoteIp = entryCode = hostPin = networkHint = "";
             addressIndex = foundIndex = 0;
             try { addresses = LanDiscovery.LocalAddresses(); }
             catch (Exception e) when (SocketFailure(e)) { addresses = Array.Empty<string>(); }
@@ -56,50 +62,81 @@ namespace PulseArena
             }
             catch (Exception e) when (SocketFailure(e))
             {
-                networkHint = "Discovery unavailable. Use the host IP and code.";
+                networkHint = "Discovery unavailable. Use the IP, code and host key.";
             }
         }
 
         void OpenRoom(bool host, bool reconnect = false)
         {
             StopFinding();
-            TcpLanTransport socket = null;
+            X509Certificate2 identity = null;
+            TcpLanTransport first = null, second = null;
+            ILanTransport transport = null;
             try
             {
                 networkHint = "";
                 if (host)
                 {
-                    socket = TcpLanTransport.Listen(localIp);
-                    lan = LanRoom.Host(socket,LanProtocol.NewCode(),selectedMode,
+                    var prepared = preparingHost;
+                    preparingHost = null;
+                    identity = prepared.GetAwaiter().GetResult();
+                    first = TcpLanTransport.Listen(localIp,identity);
+                    identity = null;
+                    string pin = first.HostPin;
+                    transport = RedundantLanTransport.Host(first);
+                    first = null; // The pair owns the listener.
+                    lan = LanRoom.Host(transport,LanProtocol.NewCode(),selectedMode,
                         selectedMode == LanMode.Duel ? 2 : selectedLimit,roomName);
+                    hostPin = pin;
+                    hostKeyLabel = "Host key   "+GroupPin(pin);
                 }
                 else
                 {
-                    socket = TcpLanTransport.Connect(remoteIp);
+                    // Both links, including on rejoin, must match the same in-person fingerprint.
+                    first = TcpLanTransport.Connect(remoteIp,hostPin);
+                    second = TcpLanTransport.Connect(remoteIp,hostPin);
+                    transport = RedundantLanTransport.Join(first,second);
+                    first = second = null;
                     if (reconnect)
                     {
-                        if (!lan.Reconnect(socket)) { networkHint = "Rejoin expired."; return; }
+                        if (!lan.Reconnect(transport)) { networkHint = "Rejoin expired."; return; }
                     }
-                    else lan = LanRoom.Join(socket,entryCode);
+                    else lan = LanRoom.Join(transport,entryCode);
                 }
-                socket = null; // The room now owns the transport.
+                transport = null; // The room now owns the transport.
                 entryCode = "";
                 page = NetworkPage.Room;
                 if (host) FindRooms(true);
             }
             catch (Exception e) when (SocketFailure(e))
             {
-                networkHint = "Cannot open room. Check local Wi-Fi, address and permissions.";
+                networkHint = "Secure room unavailable. Check Wi-Fi, host key and device support.";
             }
-            finally { socket?.Dispose(); }
+            finally
+            {
+                identity?.Dispose();
+                first?.Dispose();
+                second?.Dispose();
+                transport?.Dispose();
+            }
         }
 
         void CloseLan()
         {
             StopFinding();
+            if (preparingHost != null)
+            {
+                // No socket is opened by the worker. A cancelled setup only discards its key.
+                _ = preparingHost.ContinueWith(task =>
+                {
+                    if (task.Status == TaskStatus.RanToCompletion) task.Result.Dispose();
+                    else _ = task.Exception;
+                },TaskScheduler.Default);
+                preparingHost = null;
+            }
             lan?.Dispose();
             lan = null;
-            entryCode = "";
+            remoteIp = entryCode = hostPin = hostKeyLabel = "";
             networkHint = "";
             if (scanning || placed) PowerDown();
             scanning = placed = false;
@@ -111,9 +148,14 @@ namespace PulseArena
         void BackLan()
         {
             if (page == NetworkPage.Teams) { page = NetworkPage.Room; return; }
+            if (page == NetworkPage.Verify)
+            {
+                hostPin = networkHint = "";
+                page = NetworkPage.Join;
+                return;
+            }
             if (scanning || placed) { SuspendLan(); return; }
             CloseLan();
-            remoteIp = "";
             if (page == NetworkPage.Landing)
             {
                 if (lanFromHome) { lanFromHome = false; ReturnToHome(); }
@@ -138,12 +180,13 @@ namespace PulseArena
         void UpdateLan()
         {
             if (Input.GetKeyDown(KeyCode.Escape)) { BackLan(); return; }
+            if (preparingHost != null && preparingHost.IsCompleted) OpenRoom(true);
             long ms = (long)(Now*1000);
             try { finder?.Poll(ms); }
             catch (Exception e) when (SocketFailure(e))
             {
                 StopFinding();
-                networkHint = "Discovery unavailable. Use the host IP and code.";
+                networkHint = "Discovery unavailable. Use the IP, code and host key.";
             }
             if (lan == null) return;
             try { lan.Poll(ms); }
@@ -315,8 +358,10 @@ namespace PulseArena
             if (page == NetworkPage.Room) { RoomMenu(x,y); return; }
             if (page == NetworkPage.Teams) { TeamMenu(x,y); return; }
             Text(new Rect(x+16,y+10,395,48),page == NetworkPage.Host ? "Create room" :
+                page == NetworkPage.Verify ? "Verify host" :
                 page == NetworkPage.Join ? "Join room" : "LAN rooms",27,Mint,true,TextAnchor.MiddleLeft);
             if (Button(new Rect(x+444,y+10,120,48),"Back")) { BackLan(); return; }
+            if (page == NetworkPage.Verify) { VerifyHost(x,y); return; }
             if (page == NetworkPage.Landing)
             {
                 Text(new Rect(x+16,y+61,548,26),addresses.Length > 0 ?
@@ -327,7 +372,7 @@ namespace PulseArena
                 if (Button(new Rect(x+16,y+172,267,60),"Create room",true)) page = NetworkPage.Host;
                 if (Button(new Rect(x+297,y+172,267,60),"Join room")) page = NetworkPage.Join;
                 Text(new Rect(x+16,y+242,548,78),networkHint.Length == 0 ?
-                    "Room data and reconnect tokens are unencrypted. Use trusted Wi-Fi only and share the code in person." : networkHint,
+                    "TLS encrypts room data and reconnect tokens. Nearby discovery is unencrypted. Check the host key in person." : networkHint,
                     16,Gold);
                 return;
             }
@@ -335,6 +380,11 @@ namespace PulseArena
             bool hosting = page == NetworkPage.Host;
             if (hosting)
             {
+                if (preparingHost != null)
+                {
+                    Text(new Rect(x+16,y+102,548,110),"Preparing a private host key…",19,Soft);
+                    return;
+                }
                 for (int i=0;i<ModeNames.Length;i++)
                     if (Button(new Rect(x+16+138*i,y+61,134,48),ModeNames[i],(int)selectedMode==i))
                         selectedMode = (LanMode)i;
@@ -349,7 +399,8 @@ namespace PulseArena
                 Text(new Rect(x+16,y+201,548,60),networkHint.Length == 0 ?
                     "Enter this phone’s Wi-Fi IPv4 below. Nearby discovery starts when you open the room." : networkHint,16,Soft);
                 localIp = Field(new Rect(x+16,y+266,247,54),localIp,15);
-                if (Button(new Rect(x+272,y+266,292,54),"Open private room",true,ValidIp(localIp))) OpenRoom(true);
+                if (Button(new Rect(x+272,y+266,292,54),"Open private room",true,ValidIp(localIp)))
+                    preparingHost = Task.Run(TcpLanTransport.NewIdentity);
                 return;
             }
 
@@ -379,8 +430,66 @@ namespace PulseArena
                 entryCode.Length > 0 && !LanDiscovery.ValidCode(entryCode) ? "Use six digits, including leading zeros." :
                 networkHint.Length == 0 ? "Enter an address manually if discovery is blocked." : networkHint;
             Text(new Rect(x+16+inset,y+204,548-inset,56),joinTip,16,Soft);
-            if (Button(new Rect(x+16,y+266,548,54),"Connect",true,
-                ValidIp(remoteIp) && LanDiscovery.ValidCode(entryCode))) OpenRoom(false);
+            if (Button(new Rect(x+16,y+266,220,54),"Paste invite"))
+            {
+                PasteInvite();
+                return;
+            }
+            if (Button(new Rect(x+244,y+266,320,54),"Verify host",true,
+                ValidIp(remoteIp) && LanDiscovery.ValidCode(entryCode)))
+            {
+                StopFinding();
+                networkHint = hostPin = "";
+                page = NetworkPage.Verify;
+            }
+        }
+
+        const string InvitePrefix = "PulseArena-TLS";
+
+        void PasteInvite()
+        {
+            // Read the clipboard only on an explicit tap. Never auto-connect after pasting.
+            StopFinding();
+            networkHint = "Invalid invite. Ask the host to copy it again.";
+            string text;
+            try { text = GUIUtility.systemCopyBuffer; }
+            catch (Exception e) when (StorageError(e) || e is InvalidOperationException)
+            { networkHint = "Clipboard unavailable. Enter the invite manually."; return; }
+            if (string.IsNullOrEmpty(text) || text.Length > 96) return;
+            var parts = text.Trim().Split(' ');
+            if (parts.Length != 4 || parts[0] != InvitePrefix || !ValidIp(parts[1]) ||
+                !LanDiscovery.ValidCode(parts[2]) || !TcpLanTransport.ValidPin(parts[3])) return;
+            remoteIp = parts[1];
+            entryCode = parts[2];
+            hostPin = parts[3].ToUpperInvariant();
+            networkHint = "";
+            page = NetworkPage.Verify;
+        }
+
+        void VerifyHost(float x,float y)
+        {
+            Text(new Rect(x+16,y+64,548,32),$"{remoteIp}    /    Code {entryCode}",18,Gold,true);
+            Text(new Rect(x+16,y+100,548,60),
+                "Check the host key in person. Enter all 32 characters or compare each group with the host’s screen before connecting.",17,Soft);
+            string input = Field(new Rect(x+16,y+166,548,48),hostPin,39);
+            if (input != hostPin)
+            {
+                hostPin = input.Replace(" ","").ToUpperInvariant();
+                networkHint = "";
+            }
+            bool valid = TcpLanTransport.ValidPin(hostPin);
+            string hint = networkHint.Length != 0 ? networkHint : valid ? GroupPin(hostPin) :
+                "Host key uses 0–9 and A–F. Leave out spaces.";
+            Text(new Rect(x+16,y+216,548,46),hint,16,Gold,true);
+            if (Button(new Rect(x+16,y+266,548,54),"Connect",true,valid)) OpenRoom(false);
+        }
+
+        static string GroupPin(string pin)
+        {
+            if (!TcpLanTransport.ValidPin(pin)) return "";
+            var groups = new string[8];
+            for (int i=0;i<groups.Length;i++) groups[i] = pin.Substring(4*i,4);
+            return string.Join(" ",groups);
         }
 
         static bool ValidIp(string address) => TcpLanTransport.IsLocalAddress(address) &&
@@ -438,8 +547,13 @@ namespace PulseArena
             }
             if (lobby && host && Button(new Rect(x+331,y+6,108,48),Now < copiedUntil ? "Copied" : "Copy invite"))
             {
-                GUIUtility.systemCopyBuffer = $"Pulse Arena · {lan.Name} · {localIp} · {lan.RoomCode}";
-                copiedUntil = Now+2;
+                try
+                {
+                    GUIUtility.systemCopyBuffer = $"{InvitePrefix} {localIp} {lan.RoomCode} {hostPin}";
+                    copiedUntil = Now+2;
+                }
+                catch (Exception e) when (StorageError(e) || e is InvalidOperationException)
+                { networkHint = "Clipboard unavailable. Share the details in person."; }
             }
             if (Button(new Rect(x+445,y+6,119,48),host ? "End room" : "Leave room"))
             {
@@ -453,7 +567,7 @@ namespace PulseArena
                 Text(new Rect(x+16,y+64,548,43),identity,18,Gold,true);
                 Text(new Rect(x+16,y+111,548,104),lan.Status+"\n"+(networkHint.Length > 0 ? networkHint :
                     lan.CanReconnect ? "Check Wi-Fi. Rejoin and place again to restore play." :
-                    lan.Connecting ? "Waiting for the host…" : "Ask the host for a new invite."),17,Soft);
+                    lan.Connecting ? "Checking secure connection…" : "Check the host key and ask for a new invite."),17,Soft);
                 if (lan.CanReconnect)
                 {
                     if (Button(new Rect(x+120,y+222,340,54),$"Rejoin · {lan.RetrySeconds}s",true))
@@ -469,6 +583,8 @@ namespace PulseArena
             if (done) address = $"Round {lan.Round}   /   Room scores only · No solo rewards";
             else if (lan.Shared) address += $"    /    Ref {lan.AlignmentRevision}";
             Text(new Rect(x+16,y+56,548,32),address,17,Gold,true);
+            bool showPin = lobby && host;
+            if (showPin) Text(new Rect(x+16,y+88,548,24),hostKeyLabel,16,Mint,true);
             for (int i=1;i<=4;i++)
             {
                 string label = !lan.Occupied(i) ? "Empty" : !lan.Online(i) ? "Offline" :
@@ -478,13 +594,13 @@ namespace PulseArena
                 string age = host && i > 1 && lan.Online(i) ? $"    {lan.PeerAgeMs(i)} ms ago" : "";
                 string who = $"P{i}" + (i == 1 ? " Host" : "") + (lan.Self == i ? " · You" : "");
                 if (lan.Team(i) != Squad.None) who += " · "+lan.Team(i);
-                Chip(new Rect(x+16,y+90+29*(i-1),548,27),
+                Chip(new Rect(x+16,y+(showPin ? 113+23*(i-1) : 90+29*(i-1)),548,showPin ? 22 : 27),
                     $"{who}   /   {label}   /   {lan.Score(i)} pts{age}",i == lan.Self ? Mint : Soft);
             }
             string tip = done ? MatchSummary() :
                 room.IsTooHot ? room.PauseReason :
                 networkHint.Length != 0 ? networkHint :
-                Now < copiedUntil ? "Invite copied. Only share the code with trusted players." :
+                Now < copiedUntil ? "Invite copied. Share privately and compare host keys in person." :
                 lan.Shared && placed && !lan.Ready(lan.Self) ? $"Marker fit {frame.Quality}% in {scanDuration:0.0}s. Confirm the same sheet, then tap Ready." :
                 lan.Shared && placed && lan.Frozen ? "Clock paused. Waiting for players to realign and tap Ready." :
                 lan.Shared && !placed ? "Clear a private table. Stay in one spot. Aim at O, F, R, then O on the same sheet." :

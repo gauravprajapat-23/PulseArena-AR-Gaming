@@ -44,7 +44,11 @@ namespace PulseArena.Tests
             readonly Queue<LanEvent> events = new Queue<LanEvent>();
             int nextConnection;
             public string LastCommand, LastSnapshot;
-            public long HitDue, EchoSent, EchoDue;
+            public Endpoint Sibling;
+            long hitDue, echoDue;
+            public long EchoSent;
+            public long HitDue => Math.Min(hitDue,Sibling?.hitDue ?? long.MaxValue);
+            public long EchoDue => Math.Min(echoDue,Sibling?.echoDue ?? long.MaxValue);
             bool awaitingEcho;
             public int ServerId { get; private set; }
 
@@ -86,7 +90,7 @@ namespace PulseArena.Tests
                 if (payload.StartsWith("PA3 C ",StringComparison.Ordinal) && payload.Contains(" T "))
                 {
                     LastCommand = payload;
-                    HitDue = route.Tail;
+                    hitDue = route.Tail;
                     awaitingEcho = true;
                 }
                 if (payload.StartsWith("PA3 S ",StringComparison.Ordinal))
@@ -99,7 +103,7 @@ namespace PulseArena.Tests
                     {
                         receiver.awaitingEcho = false;
                         receiver.EchoSent = clock.Now;
-                        receiver.EchoDue = route.Tail;
+                        receiver.echoDue = route.Tail;
                     }
                 }
                 route.Other.incoming.Add((route.Tail,new LanEvent(LanEventKind.Message,route.RemoteId,payload)));
@@ -140,15 +144,26 @@ namespace PulseArena.Tests
             public LanRoom Host => Rooms[0];
             public LanRoom Peer => Rooms[1];
 
-            public Match(int size,LanMode mode = LanMode.Sprint,bool retry = true,int limit = 0,int name = 0)
+            public Match(int size,LanMode mode = LanMode.Sprint,bool retry = true,int limit = 0,int name = 0,
+                bool mirrored = false,int offset = 0)
             {
                 clock.Retry = retry;
+                clock.Sent = offset;
                 Rooms = new LanRoom[size];
                 Wires = new Endpoint[size];
                 Server = Wires[0] = new Endpoint(clock);
-                Rooms[0] = LanRoom.Host(Server,Code,mode,limit,name);
+                Rooms[0] = LanRoom.Host(mirrored ? RedundantLanTransport.Host(Server) : Server,Code,mode,limit,name);
                 for (int i = 1; i < size; i++)
-                    Rooms[i] = LanRoom.Join(Wires[i] = Server.Dial(),Code);
+                {
+                    var wire = Wires[i] = Server.Dial();
+                    if (mirrored)
+                    {
+                        var second = wire.Sibling = Server.Dial();
+                        second.Sibling = wire;
+                        Rooms[i] = LanRoom.Join(RedundantLanTransport.Join(wire,second),Code);
+                    }
+                    else Rooms[i] = LanRoom.Join(wire,Code);
+                }
             }
 
             public void Advance(int duration, bool pollHost = true)
@@ -397,12 +412,36 @@ namespace PulseArena.Tests
             foreach (bool retry in new[] { false, true }) Measure(size,mode,retry);
         }
 
-        static void Measure(int size,LanMode mode,bool retry)
+        [TestCase(2,LanMode.Duel)]
+        [TestCase(2,LanMode.Circuit)]
+        [TestCase(3,LanMode.Circuit)]
+        [TestCase(4,LanMode.Circuit)]
+        [TestCase(2,LanMode.Reactor)]
+        [TestCase(3,LanMode.Reactor)]
+        [TestCase(4,LanMode.Reactor)]
+        public void MirroredValidatedEchoesStayBelowTarget(int size,LanMode mode)
+        {
+            foreach (bool retry in new[] { false, true }) Measure(size,mode,retry,true);
+        }
+
+        // The combined delay and retry schedule repeats every 20 sends. Sweep every
+        // phase in the two affected scenarios, including handshakes and heartbeats.
+        [TestCase(LanMode.Circuit)]
+        [TestCase(LanMode.Reactor)]
+        public void MirroredThreeSeatRetriesAcrossAllInitialSendOffsets(LanMode mode)
+        {
+            int worst = 0;
+            for (int offset=0; offset<20; offset++)
+                worst = Math.Max(worst,Measure(3,mode,true,true,offset));
+            TestContext.Progress.WriteLine($"Retry phase sweep {mode} 3 seats, 20 x 100 echoes, worst p95={worst} ms");
+        }
+
+        static int Measure(int size,LanMode mode,bool retry,bool mirrored = false,int? offset = null)
         {
             var delays = new List<int>();
             for (int run=0;run<5;run++)
             {
-                using var match = new Match(size,mode,retry);
+                using var match = new Match(size,mode,retry,mirrored:mirrored,offset:offset ?? 0);
                 match.Start();
                 var peer = match.Peer;
                 for (int i=1;i<=20;i++)
@@ -418,13 +457,21 @@ namespace PulseArena.Tests
                     var wire = match.Wires[1];
                     Assert.AreEqual(wire.HitDue,wire.EchoSent,"Authority held a validated input.");
                     Assert.AreEqual(wire.EchoDue,match.Now,"Validated score lagged delivery.");
+                    if (mirrored)
+                    {
+                        Assert.AreEqual(wire.EchoSent,wire.Sibling.EchoSent);
+                        Assert.AreEqual(wire.LastCommand,wire.Sibling.LastCommand);
+                        Assert.AreEqual(wire.LastSnapshot,wire.Sibling.LastSnapshot);
+                    }
                     delays.Add(elapsed);
                     match.Advance(700-elapsed);
                 }
                 match.Converged(mode==LanMode.Reactor ? LanPhase.Finished : LanPhase.Playing,2000);
             }
             delays.Sort();
-            TestContext.Progress.WriteLine($"Simulated echo retry={retry} {mode} {size} seats n={delays.Count} p95={delays[94]} ms max={delays[99]} ms");
+            if (!offset.HasValue) TestContext.Progress.WriteLine($"Simulated echo retry={retry} {mode} {size} seats n={delays.Count} p95={delays[94]} ms max={delays[99]} ms mirrored={mirrored}");
+            if (mirrored) Assert.Less(delays[94],200,$"Send offset {offset ?? 0}");
+            return delays[94];
         }
 
         [TestCase(2)]

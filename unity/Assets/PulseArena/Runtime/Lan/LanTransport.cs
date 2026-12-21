@@ -1,7 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Net;
+using System.Net.Security;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Threading.Tasks;
 using System.Net.Sockets;
 using System.Text;
 
@@ -33,7 +39,7 @@ namespace PulseArena
         void Disconnect(int connection);
     }
 
-    /// <summary>Reliable local channel with a two-byte big-endian length before each ASCII frame.</summary>
+    /// <summary>Certificate-pinned TLS channel with a two-byte big-endian length before each ASCII frame.</summary>
     public sealed class TcpLanTransport : ILanTransport
     {
         const int MaxPayload = 1024;
@@ -47,28 +53,165 @@ namespace PulseArena
             public readonly int Id;
             public readonly Socket Socket;
             public readonly byte[] Input = new byte[MaxPayload + 2];
-            public readonly Queue<byte[]> Output = new Queue<byte[]>();
             public readonly long Deadline = Stopwatch.GetTimestamp() + 5L * Stopwatch.Frequency;
-            public bool Pending;
-            public int ReadCount, Written, Submitted;
+            public Task<bool> Handshake;
+            public SslStream Stream;
+            public Task<int> Reading;
+            public Task<bool> Writing = Task.FromResult(true);
+            public int ReadCount, Queued;
+            public bool Established;
 
-            public Link(int id, Socket socket, bool pending)
+            public Link(int id, Socket socket)
             {
                 Id = id;
                 Socket = socket;
-                Pending = pending;
+                socket.NoDelay = true;
+            }
+
+            public async Task<bool> Authenticate(IPEndPoint remote, X509Certificate2 certificate, string expected)
+            {
+                try
+                {
+                    if (remote != null) await Socket.ConnectAsync(remote).ConfigureAwait(false);
+                    var network = new NetworkStream(Socket, false);
+                    // The host is identified by the in-person pin, never by DNS or a UDP response.
+                    Stream = remote == null ? new SslStream(network, false) :
+                        new SslStream(network, false, (sender, cert, chain, errors) =>
+                            cert != null && LanProtocol.Equal(expected, Pin(cert)));
+                    if (remote == null)
+                        await Stream.AuthenticateAsServerAsync(certificate, false, SslProtocols.None, false).ConfigureAwait(false);
+                    else
+                        await Stream.AuthenticateAsClientAsync("pulsearena.local", null, SslProtocols.None, false).ConfigureAwait(false);
+                    // Check the negotiated session too, including provider-managed resumption.
+                    return Stream.IsAuthenticated && Stream.IsEncrypted && Stream.IsSigned &&
+                        (int)Stream.SslProtocol >= (int)SslProtocols.Tls12 &&
+                        (remote == null || (Stream.RemoteCertificate != null &&
+                            LanProtocol.Equal(expected, Pin(Stream.RemoteCertificate))));
+                }
+                catch (Exception e) when (LinkFailure(e)) { return false; }
+            }
+
+            public async Task<int> Read(int amount)
+            {
+                try { return await Stream.ReadAsync(Input, ReadCount, amount).ConfigureAwait(false); }
+                catch (Exception e) when (LinkFailure(e)) { return 0; }
+            }
+
+            // Exactly one outstanding TLS write. A later send cannot overtake a partial write.
+            public async Task<bool> Write(Task<bool> previous, byte[] frame)
+            {
+                try
+                {
+                    if (!await previous.ConfigureAwait(false)) return false;
+                    await Stream.WriteAsync(frame, 0, frame.Length).ConfigureAwait(false);
+                    return true;
+                }
+                catch (Exception e) when (LinkFailure(e)) { return false; }
+            }
+
+            public async Task Stop(bool graceful)
+            {
+                try
+                {
+                    if (graceful && !Writing.IsCompleted)
+                        await Task.WhenAny(Writing, Task.Delay(250)).ConfigureAwait(false);
+                    Socket.Dispose();
+                    await Handshake.ConfigureAwait(false);
+                    Stream?.Dispose();
+                }
+                catch (Exception e) when (LinkFailure(e)) { }
             }
         }
+
+        static bool LinkFailure(Exception e) => e is IOException || e is SocketException ||
+            e is AuthenticationException || e is CryptographicException || e is InvalidOperationException ||
+            e is NotSupportedException || e is NotImplementedException || e is ArgumentException ||
+            e is System.Security.SecurityException || e is UnauthorizedAccessException;
 
         readonly List<Link> links = new List<Link>(MaxLinks);
         readonly Queue<LanEvent> events = new Queue<LanEvent>();
         readonly Socket listener;
+        readonly X509Certificate2 identity;
         bool disposed;
+        public string HostPin { get; }
+        public static bool ValidPin(string value) => value != null && value.Length == 32 &&
+            LanProtocol.Hex(value.ToUpperInvariant());
+
+        // 128-bit pin of this room's fresh certificate. Never trust an in-band pin.
+        static string Pin(X509Certificate certificate)
+        {
+            using var sha = SHA256.Create();
+            return BitConverter.ToString(sha.ComputeHash(certificate.GetRawCertData()), 0, 16).Replace("-", "");
+        }
+
+        internal static X509Certificate2 NewIdentity()
+        {
+#if UNITY_6000_0_OR_NEWER || PULSE_ARENA_MONO_IDENTITY
+            // Unity's Mono profile exposes CertificateRequest but throws on use. Its
+            // bundled Mono.Security provider is retained by link.xml. Avoid a project-
+            // wide change to Unity's API profile to reference these nonstandard types.
+            try { return UnityIdentity(); }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            { throw new CryptographicException("Secure room identity unavailable.", e); }
+#else
+            using var key = RSA.Create(2048);
+            var request = new CertificateRequest("CN=pulsearena.local", key, HashAlgorithmName.SHA256,
+                RSASignaturePadding.Pkcs1);
+            var now = DateTimeOffset.UtcNow;
+            return request.CreateSelfSigned(now.AddMinutes(-5), now.AddDays(1));
+#endif
+        }
+
+#if UNITY_6000_0_OR_NEWER || PULSE_ARENA_MONO_IDENTITY
+        static X509Certificate2 UnityIdentity()
+        {
+            Type Provider(string name) => Type.GetType("Mono.Security.X509." + name + ", Mono.Security", true);
+            var builderType = Provider("X509CertificateBuilder");
+            var builder = Activator.CreateInstance(builderType);
+            void Set(string name, object value) => builderType.GetProperty(name).SetValue(builder, value);
+
+            using var key = new RSACryptoServiceProvider(2048) { PersistKeyInCsp = false };
+            var serial = new byte[16];
+            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(serial);
+            serial[0] = (byte)((serial[0] & 0x7f) | 1);
+            Set("SerialNumber", serial);
+            Set("IssuerName", "CN=pulsearena.local");
+            Set("SubjectName", "CN=pulsearena.local");
+            Set("SubjectPublicKey", key);
+            Set("NotBefore", DateTime.UtcNow.AddMinutes(-5));
+            Set("NotAfter", DateTime.UtcNow.AddDays(1));
+            Set("Hash", "SHA256");
+            var der = builderType.GetMethod("Sign", new[] { typeof(RSA) }).Invoke(builder, new object[] { key });
+            var certType = Provider("X509Certificate");
+            var certificate = Activator.CreateInstance(certType, new[] { der });
+
+            // Mono also lacks CopyWithPrivateKey. Transfer the identity only in memory.
+            var storeType = Provider("PKCS12");
+            var store = Activator.CreateInstance(storeType);
+            storeType.GetMethod("AddCertificate", new[] { certType }).Invoke(store, new[] { certificate });
+            storeType.GetMethod("AddKeyBag", new[] { typeof(AsymmetricAlgorithm) }).Invoke(store, new object[] { key });
+            byte[] bytes = (byte[])storeType.GetMethod("GetBytes", Type.EmptyTypes).Invoke(store, null);
+            try
+            {
+                var identity = new X509Certificate2(bytes, (string)null, X509KeyStorageFlags.EphemeralKeySet);
+                if (identity.HasPrivateKey) return identity;
+                identity.Dispose();
+                throw new CryptographicException("Missing room key.");
+            }
+            finally { Array.Clear(bytes, 0, bytes.Length); }
+        }
+#endif
+
         int lastId;
         public int Port { get; }
 
-        TcpLanTransport(Socket listener, int port)
+        TcpLanTransport(Socket listener, int port, X509Certificate2 prepared = null)
         {
+            if (listener != null)
+            {
+                identity = prepared ?? NewIdentity();
+                HostPin = Pin(identity);
+            }
             this.listener = listener;
             Port = port;
         }
@@ -94,7 +237,11 @@ namespace PulseArena
 
         static Socket NewSocket() => new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
 
-        public static TcpLanTransport Listen(string localAddress, int port = 42740)
+        public static TcpLanTransport Listen(string localAddress, int port = 42740) =>
+            Listen(localAddress, null, port);
+
+        // A prepared identity transfers to the listener only after a successful bind.
+        internal static TcpLanTransport Listen(string localAddress, X509Certificate2 prepared, int port = 42740)
         {
             var endpoint = Endpoint(localAddress, port);
             var socket = NewSocket();
@@ -103,7 +250,7 @@ namespace PulseArena
                 socket.Blocking = false;
                 socket.Bind(endpoint);
                 socket.Listen(MaxLinks);
-                return new TcpLanTransport(socket, ((IPEndPoint)socket.LocalEndPoint).Port);
+                return new TcpLanTransport(socket, ((IPEndPoint)socket.LocalEndPoint).Port, prepared);
             }
             catch
             {
@@ -112,25 +259,16 @@ namespace PulseArena
             }
         }
 
-        public static TcpLanTransport Connect(string address, int port = 42740)
+        public static TcpLanTransport Connect(string address, string pin, int port = 42740)
         {
             if (port == 0) throw new ArgumentOutOfRangeException(nameof(port));
+            if (!ValidPin(pin)) throw new ArgumentException("Check the host key.", nameof(pin));
             var endpoint = Endpoint(address, port);
             var client = new TcpLanTransport(null, port);
             var socket = NewSocket();
             try
             {
-                socket.NoDelay = true;
-                socket.Blocking = false;
-                try
-                {
-                    socket.Connect(endpoint);
-                    client.Add(socket, false);
-                }
-                catch (SocketException ex) when (Waiting(ex.SocketErrorCode))
-                {
-                    client.Add(socket, true);
-                }
+                client.Add(socket, endpoint, pin.ToUpperInvariant());
                 return client;
             }
             catch
@@ -140,14 +278,11 @@ namespace PulseArena
             }
         }
 
-        static bool Waiting(SocketError status) => status == SocketError.WouldBlock ||
-            status == SocketError.InProgress || status == SocketError.AlreadyInProgress;
-
-        void Add(Socket socket, bool pending)
+        void Add(Socket socket, IPEndPoint remote, string pin)
         {
-            var link = new Link(++lastId, socket, pending);
+            var link = new Link(++lastId, socket);
             links.Add(link);
-            if (!pending) events.Enqueue(new LanEvent(LanEventKind.Connected, link.Id));
+            link.Handshake = Task.Run(() => link.Authenticate(remote, identity, pin));
         }
 
         // Keep one spare event per live link so a disconnect can always be reported.
@@ -163,9 +298,8 @@ namespace PulseArena
                     socket = listener.Accept();
                     if (links.Count == MaxLinks || lastId == int.MaxValue ||
                         !IsLocalAddress(((IPEndPoint)socket.RemoteEndPoint).Address.ToString())) continue;
-                    socket.Blocking = false;
-                    socket.NoDelay = true;
-                    Add(socket, false);
+                    socket.Blocking = true;
+                    Add(socket, null, null);
                     socket = null; // Ownership passed to the link.
                 }
                 catch (SocketException) { return; }
@@ -175,29 +309,30 @@ namespace PulseArena
 
         bool Pump(Link link)
         {
-            var socket = link.Socket;
-            if (link.Pending)
+            if (!link.Established)
             {
-                if (Stopwatch.GetTimestamp() >= link.Deadline || socket.Poll(0, SelectMode.SelectError))
-                    return false;
-                if (!CanRead || !socket.Poll(0, SelectMode.SelectWrite)) return true;
-                if ((int)socket.GetSocketOption(SocketOptionLevel.Socket, SocketOptionName.Error) != 0)
-                    return false;
-                link.Pending = false;
+                if (Stopwatch.GetTimestamp() >= link.Deadline) return false;
+                if (!link.Handshake.IsCompleted || !CanRead) return true;
+                if (!link.Handshake.GetAwaiter().GetResult()) return false;
+                link.Established = true;
                 events.Enqueue(new LanEvent(LanEventKind.Connected, link.Id));
             }
-            link.Submitted = 0;
-            if (!Flush(link, FramesPerPoll)) return false;
+            if (link.Writing.IsCompleted)
+            {
+                if (!link.Writing.GetAwaiter().GetResult()) return false;
+                link.Queued = 0;
+            }
             var frame = link.Input;
             // Header and body can arrive in separate reads. Never allocate a buffer
             // based on a remote length, or consume the next frame before dispatch.
             for (int i = 0; i < FramesPerPoll * 2 && CanRead; i++)
             {
                 int size = link.ReadCount < 2 ? 2 : 2 + (frame[0] << 8) + frame[1];
-                int count = socket.Receive(frame, link.ReadCount, size - link.ReadCount,
-                    SocketFlags.None, out var error);
-                if (Waiting(error)) break;
-                if (error != SocketError.Success || count == 0) return false;
+                link.Reading ??= link.Read(size - link.ReadCount);
+                if (!link.Reading.IsCompleted) break;
+                int count = link.Reading.GetAwaiter().GetResult();
+                link.Reading = null;
+                if (count == 0) return false;
                 link.ReadCount += count;
                 if (link.ReadCount != size) continue;
                 if (size == 2)
@@ -211,25 +346,6 @@ namespace PulseArena
                 events.Enqueue(new LanEvent(LanEventKind.Message, link.Id,
                     Encoding.ASCII.GetString(frame, 2, size - 2)));
                 link.ReadCount = 0;
-            }
-            return true;
-        }
-
-        static bool Flush(Link link, int budget)
-        {
-            while (budget-- > 0 && link.Output.Count != 0)
-            {
-                byte[] data = link.Output.Peek();
-                int count = link.Socket.Send(data, link.Written, data.Length - link.Written,
-                    SocketFlags.None, out var error);
-                if (Waiting(error)) break;
-                if (error != SocketError.Success || count == 0) return false;
-                link.Written += count;
-                if (link.Written == data.Length)
-                {
-                    link.Output.Dequeue();
-                    link.Written = 0;
-                }
             }
             return true;
         }
@@ -259,18 +375,14 @@ namespace PulseArena
             foreach (char c in payload) if (c < 32 || c > 126) return false;
             foreach (var link in links)
             {
-                if (link.Id != connection || link.Pending || link.Output.Count >= MaxPending ||
-                    link.Submitted >= MaxPending) continue;
+                if (link.Id != connection || !link.Established || link.Queued >= MaxPending) continue;
                 var data = new byte[payload.Length + 2];
                 data[0] = (byte)(payload.Length >> 8);
                 data[1] = (byte)(payload.Length & 255);
                 Encoding.ASCII.GetBytes(payload, 0, payload.Length, data, 2);
-                link.Output.Enqueue(data);
-                // A hit can arrive after the frame's Poll. Try one nonblocking write
-                // now, preserving FIFO order and partial writes for the next poll.
-                if (++link.Submitted > FramesPerPoll || link.Output.Count > 1) return true;
-                try { return Flush(link,1); }
-                catch (SocketException) { return false; }
+                link.Queued++;
+                link.Writing = link.Write(link.Writing, data);
+                return !link.Writing.IsCompleted || link.Writing.GetAwaiter().GetResult();
             }
             return false;
         }
@@ -279,16 +391,7 @@ namespace PulseArena
         {
             var link = links[index];
             links.RemoveAt(index);
-            try
-            {
-                if (graceful && !link.Pending)
-                {
-                    Flush(link, MaxPending);
-                    link.Socket.Shutdown(SocketShutdown.Send);
-                }
-            }
-            catch (SocketException) { }
-            finally { link.Socket.Dispose(); }
+            _ = link.Stop(graceful);
             events.Enqueue(new LanEvent(LanEventKind.Disconnected, link.Id));
         }
 
@@ -304,6 +407,7 @@ namespace PulseArena
             disposed = true;
             listener?.Dispose();
             while (links.Count > 0) Drop(links.Count - 1, true);
+            identity?.Dispose();
             events.Clear();
         }
     }

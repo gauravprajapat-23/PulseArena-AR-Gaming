@@ -1,6 +1,6 @@
 # Shared tabletop play
 
-Choose **Play Together → Create room**. Pick a mode before opening the room. All players need the same PA3 version on a trusted private network. Follow the [private room instructions](LAN.md) for discovery, manual entry and reconnect. The marker modes use a single physical table.
+Choose **Play Together → Create room**. Pick a mode before opening the room. All players need the same secure room version (PA4 discovery) on a trusted private network. Follow the [private room instructions](LAN.md) for discovery, manual entry and reconnect. The marker modes use a single physical table.
 
 | Mode | Players | Goal |
 | --- | ---: | --- |
@@ -27,4 +27,4 @@ Aim until the brackets lock, then press **Pulse**, or tap the virtual target. Ev
 
 **If the paper moves, tap Marker moved immediately.** The game monitors the tracked AR anchor. It does not continuously recognize paper movement. Reporting a move or detecting excess anchor drift changes the reference number, freezes shared play and clears every placement. Everyone remaining must realign and confirm readiness. A rematch also needs a fresh scan.
 
-Only a reference number, fit score and game state are shared for calibration and play. Coordinates, geometry and images stay local. Room traffic is unencrypted. See the [host report and remaining device checks](../docs/qa/evidence/AR-P05.md).
+Only a reference number, fit score and game state are shared for calibration and play. Coordinates, geometry and images stay local. Room traffic uses pinned TLS. Discovery still exposes local network addresses. See the [host report and remaining device checks](../docs/qa/evidence/AR-P05.md).

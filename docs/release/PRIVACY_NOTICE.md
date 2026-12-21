@@ -21,14 +21,14 @@ The game uses local placement. It does not intentionally record your camera view
 
 Local multiplayer is optional. Nearby discovery uses network broadcasts. Joining a room exposes network addresses and exchanges room and session details, player seats, teams, readiness, placement quality, actions, scores and timing with other devices. The host uses a temporary credential for reconnection. Game logic keeps room state in memory during play and recovery. The game does not control copies another device may keep.
 
-**Local room traffic is unencrypted.** Someone on the network may be able to read game messages or reconnect credentials. Only play with people you trust on an isolated private network. Share invitations in person. Play solo to avoid room traffic.
+**Check the host key in person before connecting.** Two encrypted connections carry each game message, including reconnection details. Nearby discovery is unencrypted. Other devices can see network addresses and discovery messages. Only play with people you trust on an isolated private network. Share invitations in person. Play solo to avoid room traffic.
 
 ## Your controls
 
-- **Help & privacy → Copy summary** puts your alias and progress on the device clipboard. Copying a room invitation can include the local address and code. Clipboard history and copies you share are outside the game's control.
+- **Help & privacy → Copy summary** puts your alias and progress on the device clipboard. Copying a room invitation includes the local address, code and public host fingerprint. **Paste invite** reads the clipboard when you tap it. Clipboard history and copies you share are outside the game's control.
 - **Help & privacy → Reset data → Erase local data** removes the local guest, settings, equipment and progress, including game recovery copies. These records otherwise remain available for future sessions. Reset cannot remove clipboard contents, copies on other devices, system backups or data held by Google.
 - **Help & privacy → AR & data** has links to Google's policy and service information. Opening a link leaves the game for the selected provider.
 
 ## Publisher review before use
 
-Confirm the publisher’s legal name and privacy contact, applicable player rights and request process, retention and deletion periods, any Unity diagnostics and OS backup or transfer behavior. Reconcile this text with the [Data safety worksheet](DATA_SAFETY.md), resolved SDKs and device observations. Add a working public privacy link to the game and the listing after separate authorization. Resolve the unencrypted room credential finding and revise the description of multiplayer accordingly.
+Confirm the publisher’s legal name and privacy contact, applicable player rights and request process, retention and deletion periods, any Unity diagnostics and OS backup or transfer behavior. Reconcile this text with the [Data safety worksheet](DATA_SAFETY.md), resolved SDKs and device observations. Add a working public privacy link to the game and the listing after separate authorization. Verify room protection on hardware and review the remaining discovery metadata.

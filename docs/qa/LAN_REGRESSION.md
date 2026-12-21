@@ -6,6 +6,8 @@
 dotnet run --project tests/host -- --noresult --workers=0 --where="class =~ /Lan/"
 ~~~
 
+The following baseline is retained for comparison. [AR-P10B](evidence/AR-P10B.md) repeats these measurements alongside the new paired transport.
+
 ## Failures and fixes
 
 Eight of 29 [impairment tests](../../tests/host/LanImpairmentTests.cs) failed on the original room logic with the new regression cases. The version mismatch, oversized and truncated packet cases already passed. After the [room fixes](../../unity/Assets/PulseArena/Runtime/Lan/LanRoom.cs), all 29 passed.

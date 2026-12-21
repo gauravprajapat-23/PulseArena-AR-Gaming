@@ -210,7 +210,7 @@ namespace PulseArena.Tests
             }
             else
             {
-                using var peer = LanRoom.Join(TcpLanTransport.Connect("127.0.0.1",tcp.Port),"018255");
+                using var peer = LanRoom.Join(TcpLanTransport.Connect("127.0.0.1",tcp.HostPin,tcp.Port),"018255");
                 void Pump(Func<bool> ready)
                 {
                     for (int i=0; i<500 && !ready(); i++)

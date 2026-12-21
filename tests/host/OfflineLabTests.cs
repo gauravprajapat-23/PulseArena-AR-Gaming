@@ -162,7 +162,7 @@ namespace PulseArena.Tests
 
             using var tcp = TcpLanTransport.Listen("127.0.0.1",0);
             using var host = LanRoom.Host(tcp,"001234");
-            using var peer = LanRoom.Join(TcpLanTransport.Connect("127.0.0.1",tcp.Port),"001234");
+            using var peer = LanRoom.Join(TcpLanTransport.Connect("127.0.0.1",tcp.HostPin,tcp.Port),"001234");
             bool submitted = false, calibrated = false;
             for (int i=0; i<1000 && !host.Ready(2); i++)
             {
@@ -213,7 +213,7 @@ namespace PulseArena.Tests
             Tap("LAN rooms");
             using var tcp = TcpLanTransport.Listen("127.0.0.1",0);
             using var host = LanRoom.Host(tcp,"558800");
-            using var peer = LanRoom.Join(TcpLanTransport.Connect("127.0.0.1",tcp.Port),"558800");
+            using var peer = LanRoom.Join(TcpLanTransport.Connect("127.0.0.1",tcp.HostPin,tcp.Port),"558800");
             game.AttachTestLan(peer);
             void ExchangeUntil(Func<bool> reached)
             {
@@ -286,7 +286,7 @@ namespace PulseArena.Tests
             Tap("LAN rooms");
             using var tcp = TcpLanTransport.Listen("127.0.0.1",0);
             using var host = LanRoom.Host(tcp,"122333",mode);
-            using var peer = LanRoom.Join(TcpLanTransport.Connect("127.0.0.1",tcp.Port),"122333");
+            using var peer = LanRoom.Join(TcpLanTransport.Connect("127.0.0.1",tcp.HostPin,tcp.Port),"122333");
             game.AttachTestLan(host);
             void Pump(Func<bool> ready)
             {
@@ -323,7 +323,7 @@ namespace PulseArena.Tests
             Pump(() => peer.CanReconnect || peer.Placed(1));
             if (peer.CanReconnect)
             {
-                Assert.IsTrue(peer.Reconnect(TcpLanTransport.Connect("127.0.0.1",tcp.Port)));
+                Assert.IsTrue(peer.Reconnect(TcpLanTransport.Connect("127.0.0.1",tcp.HostPin,tcp.Port)));
                 Pump(() => peer.Connected);
             }
             Assert.IsTrue(peer.Align(host.AlignmentRevision,90));

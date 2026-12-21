@@ -18,18 +18,22 @@ namespace PulseArena.Tests
         {
             readonly TcpLanTransport listener = TcpLanTransport.Listen(Local, 0);
             public readonly List<LanRoom> Members = new List<LanRoom>();
-            public readonly List<TcpLanTransport> Wires = new List<TcpLanTransport>();
+            public readonly List<ILanTransport> Wires = new List<ILanTransport>();
             public LanRoom Host => Members[0];
             public long Now;
+            public string HostPin => listener.HostPin;
+            public int Port => listener.Port;
 
             public Party(LanMode mode = LanMode.Sprint)
             {
-                Members.Add(LanRoom.Host(listener,Code,mode));
-                Wires.Add(listener);
+                Wires.Add(RedundantLanTransport.Host(listener));
+                Members.Add(LanRoom.Host(Wires[0],Code,mode));
                 Host.Poll(Now);
             }
 
-            public TcpLanTransport Dial() => TcpLanTransport.Connect(Local,listener.Port);
+            public ILanTransport Dial() => RedundantLanTransport.Join(
+                TcpLanTransport.Connect(Local,listener.HostPin,listener.Port),
+                TcpLanTransport.Connect(Local,listener.HostPin,listener.Port));
 
             public LanRoom Join(string code = Code)
             {
@@ -366,6 +370,28 @@ namespace PulseArena.Tests
             Assert.AreEqual(seat,next.Self);
             Assert.AreEqual(0,next.Score(seat));
             Assert.IsFalse(next.Ready(seat));
+        }
+
+        [Test]
+        public void RejoinRejectsReplacementCertificateAndPreservesOriginalReservation()
+        {
+            using var original = new Party();
+            using var other = new Party();
+            var peer = original.Join();
+            int seat = peer.Self;
+            original.Wires[1].Disconnect(1);
+            original.Until(() => peer.CanReconnect && !original.Host.Online(seat));
+            string pin = original.HostPin;
+            using var wrongHost = RedundantLanTransport.Join(
+                TcpLanTransport.Connect(Local,pin,other.Port),
+                TcpLanTransport.Connect(Local,pin,other.Port));
+            Assert.True(peer.Reconnect(wrongHost));
+            original.Until(() => { other.Host.Poll(other.Now); return peer.CanReconnect; });
+            Assert.AreEqual(1,other.Host.Count);
+            Assert.False(original.Host.Online(seat));
+            Assert.True(peer.Reconnect(original.Wires[1] = original.Dial()));
+            original.Until(() => peer.Connected && original.Host.Online(seat));
+            Assert.AreEqual(seat,peer.Self);
         }
 
         [Test]

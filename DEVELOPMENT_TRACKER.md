@@ -1,5 +1,5 @@
 # Pulse Arena AR — Development Tracker
-**Version 1.11 · 21 December 2026 · AR-P10 source review · Device QA pending · G5 blocked**
+**Version 1.12 · 21 December 2026 · AR-P10B host checks passed · Device QA pending · G5 blocked**
 
 ## Execution rules
 - Attach evidence before closing a task. Use [verification gates](docs/qa/GATES.md) and the [run template](docs/qa/RECORD.md).
@@ -9,10 +9,11 @@
 - Keep CI, deployment, store publishing and paid services disabled until explicitly approved.
 
 ## Summary
-- Tasks: 79 across 11 phases. 5 verified, 58 host verified, 7 implemented awaiting verification, 5 in progress, 4 blocked and 0 not started.
+- Tasks: 83 across 12 phases. 5 verified, 62 host verified, 7 implemented awaiting verification, 5 in progress, 4 blocked and 0 not started.
 - All eight [AR-P02](docs/qa/evidence/AR-P02.md), seven [AR-P03](docs/qa/evidence/AR-P03.md), eight [AR-P04](docs/qa/evidence/AR-P04.md), seven [AR-P05](docs/qa/evidence/AR-P05.md), nine [AR-P06](docs/qa/evidence/AR-P06.md), six [AR-P07](docs/qa/evidence/AR-P07.md) and seven [AR-P08](docs/qa/evidence/AR-P08.md) tasks have host evidence. The [Unity build](unity/SETUP.md), [physical Android trial](docs/qa/ANDROID_TRIAL.md) and airplane-mode acceptance remain pending by request.
 - [AR-P09](docs/qa/evidence/AR-P09.md) covers all eight tasks on the host. Six have host verification. Reference phone measurements and the three-model regression remain in progress. No device acceptance or release clearance has been granted.
 - [AR-P10](docs/qa/evidence/AR-P10.md) has an internal source candidate and draft listing. The signed build, device checks, screenshot captures and acceptance remain pending. Release is on hold.
+- [AR-P10B](docs/qa/evidence/AR-P10B.md) protects room traffic and reconnect credentials with pinned TLS. Three-player retry p95 fell from 220 ms to 120 ms on the host simulator. Native transport, radio and power checks remain open.
 
 | Phase | Name | Tasks | Status |
 |---|---|---:|---|
@@ -27,6 +28,7 @@
 | AR-P08 | Commercial monetization and optional online planning | 7 | HOST VERIFIED |
 | AR-P09 | Safety, security and device QA | 8 | IN PROGRESS |
 | AR-P10 | Release preparation | 5 | IN PROGRESS |
+| AR-P10B | LAN security and latency fixes | 4 | HOST VERIFIED |
 
 ## AR-P00 — Product baseline and feasibility
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
@@ -135,7 +137,7 @@
 |---|---|---|---|---|
 | AR-P09-01 | Review stationary/private-space safeguard behavior | AR-P05-07, AR-P07-06 | [Safety review](docs/qa/SAFETY_REVIEW.md) covers movement, pause, background, tracking, alerts and residual risks | HOST VERIFIED |
 | AR-P09-02 | Mobile performance/thermal profile | AR-P07-06 | [Recorder and analysis tests](docs/qa/PERFORMANCE.md) passed. Reference device FPS, latency, memory and temperature pending | IN PROGRESS |
-| AR-P09-03 | Network regression and malformed message tests | AR-P05-07 | [LAN suite](docs/qa/LAN_REGRESSION.md) covers loss, duplicates, reconnect, host exit and version mismatch. Three-seat retry p95 remains above target | HOST VERIFIED |
+| AR-P09-03 | Network regression and malformed message tests | AR-P05-07 | [LAN suite](docs/qa/LAN_REGRESSION.md) covers loss, duplicates, reconnect, host exit and version mismatch. The original timing miss is addressed in [AR-P10B](docs/qa/evidence/AR-P10B.md) | HOST VERIFIED |
 | AR-P09-04 | Persistence and privacy audit | AR-P07-06 | [Recovery, permissions and in-memory traffic](docs/qa/PRIVACY_REVIEW.md) checked. Actual merged manifest and device trace pending | HOST VERIFIED |
 | AR-P09-05 | Accessibility and reduced effects tests | AR-P06-09 | [Redundant cues, controls and reduced effects](docs/qa/ACCESSIBILITY.md) tested on host. Native readability pending | HOST VERIFIED |
 | AR-P09-06 | Billing and ads regression if enabled | AR-P08-03, AR-P08-04 | [Default-disabled configuration and sandbox regressions](docs/qa/COMMERCE_REGRESSION.md) checked. No activation | HOST VERIFIED |
@@ -145,11 +147,19 @@
 ## AR-P10 — Release preparation
 | Task ID | Development work | Dependencies | Acceptance evidence | Status |
 |---|---|---|---|---|
-| AR-P10-01 | Create internal candidate and release notes | AR-P09-08 | [0.1.0-rc.1 source archive and notes](docs/release/RELEASE_NOTES.md) verified. Signed Android candidate pending | IN PROGRESS |
-| AR-P10-02 | Review current Play requirements and legal disclosures | AR-P10-01 | [Age, privacy, safety, Data safety, assets and billing review](docs/release/PLAY_REVIEW.md) prepared. Publisher, legal, LAN security and device checks open | IN PROGRESS |
+| AR-P10-01 | Create internal candidate and release notes | AR-P09-08 | [0.1.0-rc.2 source archive and notes](docs/release/RELEASE_NOTES.md) verified. Signed Android candidate pending | IN PROGRESS |
+| AR-P10-02 | Review current Play requirements and legal disclosures | AR-P10-01 | [Age, privacy, safety, Data safety, assets and billing review](docs/release/PLAY_REVIEW.md) prepared. Publisher, legal and native security checks open | IN PROGRESS |
 | AR-P10-03 | Prepare store listing and original screenshots | AR-P10-02 | [Draft listing, artwork and capture plan](docs/release/STORE_LISTING.md) ready. Six prototype previews reviewed. Original phone captures and claim verification pending | IN PROGRESS |
 | AR-P10-04 | G5 candidate acceptance | AR-P10-03 | [Risk and evidence review](docs/release/G5_REVIEW.md) completed. Hold for blockers and sign-off | BLOCKED |
 | AR-P10-05 | Request explicit release/CI/deployment approval | AR-P10-04 | [Approval scope](docs/release/G5_REVIEW.md) drafted. Request unsent pending acceptance. CI, uploads, publication and deployment off | BLOCKED |
+
+## AR-P10B — LAN security and latency fixes
+| Task ID | Development work | Dependencies | Acceptance evidence | Status |
+|---|---|---|---|---|
+| AR-P10B-01 | Protect LAN messages and reconnect secrets | AR-P09-04, AR-P10-02 | [Pinned TLS](docs/qa/evidence/AR-P10B.md) rejects cleartext and substituted certificates. Unity provider exercised on host | HOST VERIFIED |
+| AR-P10B-02 | Verify invitations and bind reconnect to the host | AR-P10B-01 | [Room setup](unity/LAN.md) supports manual comparison and explicit paste. Wrong-host rejoin preserves the original reservation | HOST VERIFIED |
+| AR-P10B-03 | Reduce retry latency while preserving authoritative scores | AR-P09-03 | [Paired transport](docs/qa/evidence/AR-P10B.md) passed 6,800 simulated confirmations including baseline and offset sweeps | HOST VERIFIED |
+| AR-P10B-04 | Rerun security, latency and match regressions | AR-P10B-02, AR-P10B-03 | [Consolidated rerun](docs/qa/evidence/AR-P10B.md) passed. Device, radio and thermal tests pending | HOST VERIFIED |
 
 ## Gate status
 | Gate | Required output | Status |
@@ -176,12 +186,13 @@
 | 20 December 2026 | AR-P08-01 through AR-P08-07 | Linux, managed SDK references, simulated store and ads, offline room simulation | 271 C#, 11 IAP assertions, 23 Python, 15 JavaScript and 120 browser layouts passed | [Test shop and planning](docs/qa/evidence/AR-P08.md) |
 | 21 December 2026 | AR-P09-01 through AR-P09-08 | Linux, simulated XR, loopback, managed references and Chromium | 315 C#, 36 Python, 15 JavaScript, 11 billing assertions and 240 layouts passed. Physical acceptance pending | [Regression and failure log](docs/qa/evidence/AR-P09.md) |
 | 21 December 2026 | AR-P10-01 through AR-P10-05 | Linux, synthetic XR, loopback, managed references and Chromium | 318 C#, 42 Python, 15 JavaScript, 11 billing assertions and 240 layouts passed. G5 blocked | [Source and release review](docs/qa/evidence/AR-P10.md) |
+| 21 December 2026 | AR-P10B-01 through AR-P10B-04 | Linux, paired TLS loopback, Unity managed provider, synthetic loss and Chromium | 336 C#, 42 Python, 15 JavaScript, 11 billing assertions and 240 layouts passed. G3 and G5 open | [Security and timing](docs/qa/evidence/AR-P10B.md) |
 
 ## Outstanding validation
 
 The Unity import, Android build and physical tests remain pending. G1 requires the live AR trial. G2 requires all three solo modes in airplane mode, including native controls, graphics and audio, pause and recovery, local save integrity across force-close and a measured ten-minute run. Use the [G2 checklist](docs/qa/evidence/AR-P03.md) and keep the gates open until device evidence exists.
 
-G3 requires the [physical network and alignment matrix](docs/qa/evidence/AR-P05.md). Retest three-player Circuit and Reactor under packet loss. [Shared play](unity/SHARED_AR.md) uses a common printed reference. [LAN Sprint](unity/LAN.md) retains independent placements.
+G3 requires the [physical network and alignment matrix](docs/qa/evidence/AR-P05.md). Retest three-player Circuit and Reactor under shared Wi-Fi loss. Measure power use and traffic. Verify both encrypted connections on join and rejoin. [Shared play](unity/SHARED_AR.md) uses a common printed reference. [LAN Sprint](unity/LAN.md) retains independent placements.
 
 G4 requires the [native screen and content checks](docs/qa/evidence/AR-P06.md) and [persistence, unlock and recovery checks](docs/qa/evidence/AR-P07.md) on hardware.
 
