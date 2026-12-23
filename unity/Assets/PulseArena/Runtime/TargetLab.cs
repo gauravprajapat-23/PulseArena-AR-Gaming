@@ -285,10 +285,19 @@ namespace PulseArena
         {
             BreakProfile();
             clearSpace = false;
-            if (shell == Shell.Practice) practicePaused = true;
+            if (shell == Shell.Practice && practiceHits < 5) practicePaused = true;
             // Cancel a pending setup too. A delayed permission callback cannot
             // reopen the camera after the user has left the safety briefing.
-            if (panel == MenuPanel.Lan) SuspendLan();
+            if (panel == MenuPanel.Lan)
+            {
+                if (preparingHost != null)
+                {
+                    CloseLan();
+                    page = NetworkPage.Landing;
+                    networkHint = "Hosting cancelled. Check Wi-Fi and open the room again.";
+                }
+                else SuspendLan();
+            }
             else Interrupt(reason,notice);
         }
 

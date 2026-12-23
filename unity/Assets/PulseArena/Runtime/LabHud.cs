@@ -176,7 +176,7 @@ namespace PulseArena
                     settings = room.NeedsSettings;
                     break;
             }
-            if (room.IsTooHot) detail = "Let your phone cool down before starting another AR session.";
+            if (room.IsTooHot && screen != ScreenState.Results) detail = "Let your phone cool down before starting another AR session.";
             Text(new Rect(x+26,y+58,504,32), title, 26, Color.white, true, TextAnchor.MiddleLeft);
             bool offerRepeat = screen == ScreenState.Briefing && latest != null && !historyWarning && !room.IsTooHot;
             Text(new Rect(x+26,y+90,504,offerRepeat ? 48 : 96), detail, 17, Soft, false, TextAnchor.MiddleLeft);

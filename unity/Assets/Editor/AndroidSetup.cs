@@ -42,6 +42,8 @@ namespace PulseArena.Editor
             ConfigurePlayer();
             ConfigureXR();
             ConfigureRenderer();
+            ValidatePrism("PulsePrism", "PulseArena/Prism");
+            ValidatePrism("PulsePrismMobile", "PulseArena/PrismMobile");
             AssetDatabase.SaveAssets();
 
             var scene = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null
@@ -53,6 +55,17 @@ namespace PulseArena.Editor
             AssetDatabase.SaveAssets();
             Debug.Log($"Configured Pulse Arena AR for Android. Launch scene: {ScenePath}");
 #endif
+        }
+
+        // Cloud builds run Configure even when the editor test suite is skipped.
+        // The build machine's GPU is not a proxy for phone support.
+        static void ValidatePrism(string key, string expectedName)
+        {
+            var shader = Resources.Load<Shader>(key);
+            Require(shader != null && shader.name == expectedName,
+                $"Missing or incorrect Resources/{key}.shader. Check the committed shader and metadata.");
+            Require(shader.FindPropertyIndex("_Tint") >= 0 && !ShaderUtil.ShaderHasError(shader),
+                $"{expectedName} failed import or lacks _Tint. Check the shader compiler log.");
         }
 
         static void ConfigurePlayer()

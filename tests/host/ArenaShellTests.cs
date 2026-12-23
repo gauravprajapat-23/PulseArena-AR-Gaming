@@ -28,6 +28,69 @@ namespace PulseArena.Tests
         }
 
         [Test]
+        public void MissingBothShadersStillAllowsSafeOfflinePractice()
+        {
+            GuestStore.Clear(root);
+            PlayerPrefs.DeleteAll();
+            Resources.Missing = true;
+            try
+            {
+                Open(false);
+                Advance(5);
+                Tap("Screen practice");
+                Expect("Local profile");
+                Tap("I’m 18 or older");
+                Tap("Save guest");
+                Tap("Enter arena");
+                Expect("Play safely");
+                Tap("Space is clear");
+                Tap("Enter arena");
+                Tap("Tag 1");
+                Tap("Home");
+                Expect("Retry graphics");
+                Assert.False(GUI.Labels.ContainsKey("Play Together"));
+                Assert.False(room.IsRunning);
+            }
+            finally { Resources.Missing = false; }
+            Tap("Retry graphics");
+            Expect("Set up AR");
+        }
+
+        [Test]
+        public void RevokedPermissionInvalidatesSafetyConfirmation()
+        {
+            ToCamera();
+            Tap("Allow camera");
+            Tap("Continue");
+            Tap("Space is clear");
+            Permission.granted = false;
+            Advance();
+            Expect("Camera permission changed");
+            Tap("Screen practice");
+            Tap("Enter arena");
+            Expect("Play safely");
+            Assert.False(room.IsRunning);
+        }
+
+        [Test]
+        public void BackgroundCancelsPendingHost()
+        {
+            ReturnHome();
+            Tap("Play Together");
+            Tap("Create room");
+            GUI.NextText = "192.168.1.27";
+            Draw();
+            Tap("Open private room");
+            Expect("Preparing a private host key");
+            HostScene.Invoke(game,"OnApplicationPause",true);
+            HostScene.Invoke(game,"OnApplicationPause",false);
+            Advance(4);
+            Expect("Hosting cancelled");
+            Expect("Join room");
+            Assert.False(room.IsRunning);
+        }
+
+        [Test]
         public void LanRiskAndSetupAreVisibleBeforeOpeningAnyRoom()
         {
             ReturnHome();
@@ -265,8 +328,13 @@ namespace PulseArena.Tests
             HostScene.Invoke(game,"OnApplicationPause",true);
             Draw();
             Expect("Practice paused");
+            HostScene.Invoke(game,"OnApplicationPause",false);
+            Draw();
             Tap("Resume");
             for (int i=2;i<=5;i++) Tap("Tag "+i);
+            HostScene.Invoke(game,"OnApplicationPause",true);
+            HostScene.Invoke(game,"OnApplicationPause",false);
+            Draw();
             Expect("Five targets cleared");
             Assert.Zero(ResultStore.Summarize(root).Matches);
             Assert.IsFalse(room.IsRunning);

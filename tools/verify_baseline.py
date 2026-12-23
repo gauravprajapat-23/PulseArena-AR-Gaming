@@ -28,6 +28,24 @@ def rows(text, pattern):
     return result
 
 
+def check_prism(assets, settings):
+    included = re.search(r'^  m_AlwaysIncludedShaders:\n((?:  - .*\n)+)', settings, re.M)
+    require(included, 'missing always-included shaders')
+    for suffix in ('', 'Mobile'):
+        key = 'PulsePrism' + suffix
+        shader = assets / 'PulseArena/Runtime/Resources' / (key + '.shader')
+        matches = [p for p in assets.rglob('*') if p.is_file() and
+                   p.parent.name.lower() == 'resources' and p.stem.lower() == key.lower()]
+        require(matches == [shader], 'missing or ambiguous shader resource ' + key)
+        source = shader.read_text(encoding='utf-8')
+        require(f'Shader "PulseArena/Prism{suffix}"' in source and '_Tint' in source,
+                'wrong name or tint property for ' + key)
+        meta = shader.with_suffix('.shader.meta').read_text(encoding='utf-8')
+        guid = re.search(r'^guid: ([0-9a-f]{32})$', meta, re.M)
+        require(guid and ('fileID: 4800000, guid: ' + guid[1] + ',') in included[1],
+                'shader missing from always-included list ' + key)
+
+
 def check_unity_assets():
     assets = ROOT / 'unity/Assets'
     guids = set()
@@ -50,7 +68,7 @@ def check_unity_assets():
     tests = json.loads((assets / 'PulseArena/Tests/Editor/PulseArena.Tests.Editor.asmdef').read_text(encoding='utf-8'))
     require(assembly['name'] in tests['references'] and tests['includePlatforms'] == ['Editor'],
             'Unity test assembly must reference runtime and stay out of player builds')
-    require((runtime / 'Resources/PulsePrism.shader').is_file(), 'missing prism shader')
+    check_prism(assets, read('unity/ProjectSettings/GraphicsSettings.asset'))
     print(f'PASS · {len(guids)} unique Unity asset GUIDs, test assembly and prism shader')
 
 
@@ -96,7 +114,7 @@ def main():
     packages = json.loads(read('unity/Packages/manifest.json'))['dependencies']
     android = json.loads(read('unity/android-baseline.json'))
     unity = read('unity/README.md')
-    editor = read('unity/ProjectSettings/ProjectVersion.txt').strip().split()[-1]
+    editor = read('unity/ProjectSettings/ProjectVersion.txt').splitlines()[0].split()[-1]
     require(editor in unity, 'editor pin differs from readme')
     require(packages['com.unity.xr.arfoundation'] == packages['com.unity.xr.arcore'], 'XR package mismatch')
     for key in ('com.unity.xr.arfoundation','com.unity.xr.arcore','com.unity.render-pipelines.universal'):

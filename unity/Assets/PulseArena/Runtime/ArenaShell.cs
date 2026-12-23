@@ -56,8 +56,8 @@ namespace PulseArena
             else
             {
                 graphicsFailure = !primary && !mobile
-                    ? "Graphics unavailable. Shader files missing. Install the latest APK."
-                    : "Graphics unavailable. Device could not load either shader.";
+                    ? "Graphics unavailable. Shaders missing."
+                    : "Graphics unavailable. Shaders unsupported.";
                 if (graphicsAttempts > 1) graphicsFailure += $" Retry {graphicsAttempts - 1} failed.";
 #if !PULSE_ARENA_HOST
                 Debug.LogWarning($"[PulseArena] {graphicsFailure} GPU={SystemInfo.graphicsDeviceName} API={SystemInfo.graphicsDeviceType}");
@@ -96,6 +96,7 @@ namespace PulseArena
         void ReplayGuide()
         {
             if (!onboarded) return;
+            if (art == null) { OpenShell(Shell.Practice); return; }
             if (practiceOnly) { OpenShell(Shell.Permission); return; }
             ReturnToHome();
             shell = Shell.None;
@@ -141,9 +142,21 @@ namespace PulseArena
             if (shell == Shell.Compatibility) CheckDevice(false);
         }
 
+        // Return to the existing permission page without stacking another copy.
+        bool RecheckCamera()
+        {
+            if (AndroidRoomServices.CameraAllowed) return true;
+            while (route.Count > 0 && shell != Shell.Permission) shell = route.Pop();
+            requestId++;
+            clearSpace = supported = waiting = false;
+            permissionDenied = true;
+            setupHint = "Camera permission changed. Retry, open settings or use screen practice.";
+            return false;
+        }
+
         void UpdateShell()
         {
-            if (shell == Shell.Launch && Now-launchTime >= .3 && art != null)
+            if (shell == Shell.Launch && Now-launchTime >= .3 && (art != null || (onboarded && practiceOnly)))
                 shell = onboarded ? Shell.Home : Shell.Welcome;
             if (waiting && Now >= setupLimit)
             {
@@ -151,6 +164,9 @@ namespace PulseArena
                 requestId++;
                 setupHint = "Setup timed out. Retry or use screen practice.";
             }
+            if (Foreground && !waiting &&
+                (shell == Shell.Compatibility || (shell == Shell.Safety && !pendingPractice)))
+                RecheckCamera();
             RefreshMissionDay();
             if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -229,6 +245,7 @@ namespace PulseArena
         void ConfirmSafety()
         {
             if (!Foreground || !clearSpace) return;
+            if (!pendingPractice && (art == null || !RecheckCamera())) return;
             bool previousMode = practiceOnly, previousSafety = onboarded;
             practiceOnly = pendingPractice;
             onboarded = true;
@@ -281,8 +298,24 @@ namespace PulseArena
                     "Your table becomes the arena. Play offline or connect on private Wi-Fi.",17,Soft,false,TextAnchor.MiddleLeft);
                 if (art==null)
                 {
-                    if (Button(new Rect(x+224,y+179,306,52),"Retry",true)) TryLoadArt();
-                    if (Button(new Rect(x+224,y+242,306,48),"Exit")) Application.Quit();
+                    if (Button(new Rect(x+224,y+179,306,52),"Screen practice",true))
+                    {
+                        // Practice uses IMGUI only. Never bypass the guest or safety checks.
+                        if (onboarded) { ReturnToHome(); OpenShell(Shell.Practice); }
+                        else OpenShell(Shell.Guest);
+                        return;
+                    }
+                    if (Button(new Rect(x+224,y+242,147,48),"Retry"))
+                    {
+                        TryLoadArt();
+                        if (art != null)
+                        {
+                            screen = ScreenState.Briefing;
+                            shell = onboarded ? Shell.Home : Shell.Welcome;
+                        }
+                        return;
+                    }
+                    if (Button(new Rect(x+383,y+242,147,48),"Exit")) Application.Quit();
                 }
                 else if (shell == Shell.Welcome)
                 {
@@ -310,6 +343,7 @@ namespace PulseArena
                 {
                     if (!SaveGuestDraft()) return;
                     if (onboarded) BackShell();
+                    else if (art == null) ToSafety(true);
                     else OpenShell(Shell.Permission);
                 }
                 return;
@@ -345,7 +379,7 @@ namespace PulseArena
                 supported ? "Continue" : room.NeedsInstall ? "Update AR" : "Retry",true,!waiting))
             {
                 if (permission) AskCamera();
-                else if (supported) ToSafety(false);
+                else if (supported) { if (RecheckCamera()) ToSafety(false); }
                 else CheckDevice(room.NeedsInstall);
                 return;
             }
@@ -354,6 +388,7 @@ namespace PulseArena
 
         void HomePage(float x,float y)
         {
+            bool practiceMode = practiceOnly || art == null;
             DrawEmblem(new Rect(x+20,y+14,48,48),EquippedEmblem);
             RefreshAds();
             bool adBreak = ads?.CanShow(AdKind.Interstitial) == true;
@@ -364,17 +399,22 @@ namespace PulseArena
                 return;
             }
             if (Button(new Rect(x+382,y+12,152,48),"Edit profile")) OpenShell(Shell.Guest);
-            Text(new Rect(x+20,y+68,512,34),practiceOnly ? "Offline guest   /   Camera-free practice" :
+            Text(new Rect(x+20,y+68,512,34),art == null ? graphicsFailure : practiceMode ? "Offline guest   /   Camera-free practice" :
                 "Offline guest   /   Solo works offline   /   LAN uses local Wi-Fi",16,Mint);
-            if (Button(new Rect(x+20,y+107,254,62),practiceOnly ? "Screen practice" : "Play Solo",true))
+            if (Button(new Rect(x+20,y+107,254,62),practiceMode ? "Screen practice" : "Play Solo",true))
             {
-                if (practiceOnly) OpenShell(Shell.Practice);
+                if (practiceMode) OpenShell(Shell.Practice);
                 else { shell = Shell.None; panel = MenuPanel.Modes; modesFromHome = true; }
                 return;
             }
-            if (Button(new Rect(x+282,y+107,252,62),practiceOnly ? "Set up AR" : "Play Together"))
+            if (Button(new Rect(x+282,y+107,252,62),art == null ? "Retry graphics" : practiceMode ? "Set up AR" : "Play Together"))
             {
-                if (practiceOnly) OpenShell(Shell.Permission);
+                if (art == null)
+                {
+                    TryLoadArt();
+                    if (art != null) screen = ScreenState.Briefing;
+                }
+                else if (practiceMode) OpenShell(Shell.Permission);
                 else { shell = Shell.None; lanFromHome = true; EnterLan(); }
                 return;
             }
@@ -383,9 +423,9 @@ namespace PulseArena
             if (Button(new Rect(x+368,y+179,166,52),"Shop")) OpenShell(Shell.Shop);
             if (Button(new Rect(x+20,y+241,166,52),"Settings")) OpenShell(Shell.Settings);
             if (Button(new Rect(x+194,y+241,166,52),"Help & privacy")) OpenShell(Shell.Help);
-            if (Button(new Rect(x+368,y+241,166,52),practiceOnly ? "Exit" : "Screen practice"))
+            if (Button(new Rect(x+368,y+241,166,52),practiceMode ? "Exit" : "Screen practice"))
             {
-                if (practiceOnly) Application.Quit();
+                if (practiceMode) Application.Quit();
                 else OpenShell(Shell.Practice);
             }
         }
@@ -398,15 +438,15 @@ namespace PulseArena
             {
                 Text(new Rect(x+22,y+90,512,74),practicePaused ? "Practice paused" :
                     "Five targets cleared. Practice awards no credits.",19,Mint);
-                if (Button(new Rect(x+110,y+188,336,60),practicePaused ? "Resume" : "Play again",true))
+                if (Button(new Rect(x+110,y+188,336,60),practicePaused ? "Resume" : "Play again",true,Foreground))
                 {
-                    if (!practicePaused) practiceHits = 0;
+                    if (practiceHits == 5) practiceHits = 0;
                     practicePaused = false;
                 }
                 return;
             }
             var target = new Rect(x+32+(practiceHits*179)%392,y+80+(practiceHits*53)%78,96,66);
-            if (Button(target,"Tag "+(practiceHits+1),true)) practiceHits++;
+            if (Button(target,"Tag "+(practiceHits+1),true,Foreground)) practiceHits++;
             Text(new Rect(x+20,y+243,346,50),"Tap each target · No camera or rewards",16,Soft);
             if (Button(new Rect(x+386,y+243,150,50),"Pause")) practicePaused = true;
         }

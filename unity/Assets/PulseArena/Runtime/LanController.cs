@@ -180,7 +180,7 @@ namespace PulseArena
         void UpdateLan()
         {
             if (Input.GetKeyDown(KeyCode.Escape)) { BackLan(); return; }
-            if (preparingHost != null && preparingHost.IsCompleted) OpenRoom(true);
+            if (Foreground && preparingHost != null && preparingHost.IsCompleted) OpenRoom(true);
             long ms = (long)(Now*1000);
             try { finder?.Poll(ms); }
             catch (Exception e) when (SocketFailure(e))
@@ -246,7 +246,14 @@ namespace PulseArena
             }
             if (!placed || !LanTracking()) return;
             lastFrame = Now;
-            if (!lan.CanPlay) { art.Hide(); visibleTarget = 0; return; }
+            if (!lan.CanPlay)
+            {
+                art.Hide();
+                visibleTarget = pendingTarget = 0;
+                pressedId = presentedId = -1;
+                hintUntil = 0;
+                return;
+            }
             if (pendingTarget != 0 && pendingTarget != lan.Objective)
             {
                 hitHint = lan.Score(lan.Self) > priorScore ? "+100" : "Target changed";

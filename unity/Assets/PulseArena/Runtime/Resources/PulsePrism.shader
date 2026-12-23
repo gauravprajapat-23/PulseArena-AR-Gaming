@@ -16,12 +16,12 @@ Shader "PulseArena/Prism"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
             CBUFFER_END
-            struct Input { float3 point : POSITION; half4 color : COLOR; };
-            struct Output { float4 clip : SV_POSITION; half4 color : COLOR; };
+            struct Input { float3 positionOS : POSITION; half4 color : COLOR; };
+            struct Output { float4 positionCS : SV_POSITION; half4 color : COLOR; };
             Output Vert(Input v)
             {
                 Output o;
-                o.clip = TransformObjectToHClip(v.point);
+                o.positionCS = TransformObjectToHClip(v.positionOS);
                 o.color = v.color * _Tint;
                 return o;
             }

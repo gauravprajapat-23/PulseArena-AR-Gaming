@@ -185,7 +185,7 @@ namespace PulseArena
                 (tutorial ? "Tag three drones, then try Phase Guard. Skip the guide at any time." :
                 mode == SoloMode.Guardian ? "Survive three phases. Block incoming strikes and hit the open core." :
                 "Defend the reactor for five waves. Tap drones or aim and fire. Tap Tool to switch.");
-            if (room.IsTooHot) detail = "Let your phone cool before playing.";
+            if (room.IsTooHot && !result) detail = "Let your phone cool before playing.";
             Text(new Rect(x+26,y+90,504,96),detail,17,Soft,false,TextAnchor.MiddleLeft);
             if (!result) Accessibility(x+26,y+192);
             else if (saveFailed)
