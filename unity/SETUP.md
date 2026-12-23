@@ -2,6 +2,16 @@
 
 Open this `unity` directory in **Unity 6000.3.30f1** with an activated Editor, Android Build Support, SDK, NDK and OpenJDK. Install Android platform 36. The [Android baseline](android-baseline.json) lists the toolchain versions. Allow network access during initial package resolution and Gradle setup.
 
+## Unity Build Automation for the test APK
+
+Use the Android target on `development/ar-p10b`. Set the project subfolder to `unity` and use the project version from `ProjectSettings/ProjectVersion.txt` (6000.3.30f1). Choose APK output, keep the existing test signing identity for updates, and leave the custom Scene List empty.
+
+In **Advanced settings → Pre-export method name**, enter exactly `PulseArena.Editor.AndroidSetup.Configure` without parentheses. Leave the pre-build shell script empty unless you have a separate script. The local `BuildDebug` command would start its own player build, so keep it out of this field.
+
+Run a clean build after changing the target. On the worker, Configure registers ARCore, creates or reuses the mobile URP renderer and pipeline, checks both tracked Prism shaders, and creates or validates the scene with XR Origin, camera, AR session and TargetLab. It registers that scene first. Generated files live under `Assets/PulseArenaGenerated` in the worker checkout. Each clean build can regenerate them without a local Unity installation.
+
+Check the log for `Configured Pulse Arena AR for Android. Launch scene: Assets/PulseArenaGenerated/TargetLab.unity`. If missing, check the selected revision, compilation errors and pre-export setting before installing the artifact. The log confirms setup only. Test shader rendering, camera permission, tracking and LAN on physical devices.
+
 ## First build in the Editor
 
 1. In **File → Build Profiles**, switch the active platform to **Android**. Keep **Player → Active Input Handling** set to **Input Manager (Old)**. If the Input System package asks to switch backends, decline. Restart Unity after any backend change.

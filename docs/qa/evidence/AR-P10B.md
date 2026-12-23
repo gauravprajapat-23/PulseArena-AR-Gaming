@@ -2,7 +2,7 @@
 
 **21 December 2026 · Host verification passed · Physical G3 and release G5 remain open**
 
-[AR-P10 on main](https://github.com/gauravprajapat-23/PulseArena-AR-Gaming/commit/f397cba7a0eeb66ec0c15694dba8c9e0c3c9e03b) is the comparison point. The private branch `development/ar-p10b` carries [source review 0.1.0-rc.2](../../release/candidate.json). Android builds and physical trials remain pending. No CI, signing, deployment or distribution was run.
+[AR-P10 on main](https://github.com/gauravprajapat-23/PulseArena-AR-Gaming/commit/f397cba7a0eeb66ec0c15694dba8c9e0c3c9e03b) is the comparison point. The private branch `development/ar-p10b` carries [source review 0.1.0-rc.2](../../release/candidate-rc2.json). Android builds and physical trials remain pending. No CI, signing, deployment or distribution was run.
 
 ## 01–02 · Transport and room setup
 

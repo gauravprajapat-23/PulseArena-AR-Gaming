@@ -33,6 +33,15 @@ class SourceReviewTests(unittest.TestCase):
             for name, value in self.files.items():
                 self.assertEqual(value, bundle.read(name))
 
+    def test_package_policy_is_included_only_at_its_unity_path(self):
+        path = "unity/ProjectSettings/PackageManager.policy"
+        with ZipFile(BytesIO(archive({path: b"policy"}))) as bundle:
+            self.assertEqual(bundle.read(path), b"policy")
+        for unexpected in ["unity/Packages/manifest.json.backup", "unity/Assets/PackageManager.policy",
+                           "unity/ProjectSettings/Other.policy"]:
+            with self.subTest(path=unexpected), self.assertRaises(ValueError):
+                archive({unexpected: b"unexpected"})
+
     def test_changed_source_rejected(self):
         self.files["unity/Assets/Game.cs"] += b"// changed"
         with self.assertRaisesRegex(ValueError, "differs"):

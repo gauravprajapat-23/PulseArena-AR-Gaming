@@ -44,7 +44,8 @@ def archive(files):
             path = PurePosixPath(name)
             if (not path.is_relative_to("unity") or ".." in path.parts or "\\" in name
                     or str(path) != name or (path.suffix not in EXTENSIONS
-                    and name != "unity/Assets/PulseArena/Runtime/Lan/link.xml")):
+                    and name not in {"unity/Assets/PulseArena/Runtime/Lan/link.xml",
+                                     "unity/ProjectSettings/PackageManager.policy"})):
                 raise ValueError("Unexpected source path " + name)
             entry = ZipInfo(name)
             entry.create_system = 3

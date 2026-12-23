@@ -42,3 +42,6 @@ Thumbs.db
 node_modules/
 __pycache__/
 /local-evidence/
+
+# Local troubleshooting copies do not belong in the Unity project
+/unity/Packages/manifest.json.backup*

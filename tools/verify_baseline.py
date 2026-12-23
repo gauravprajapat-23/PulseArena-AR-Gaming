@@ -46,7 +46,26 @@ def check_prism(assets, settings):
                 'shader missing from always-included list ' + key)
 
 
+def check_android_inputs():
+    direct = json.loads(read('unity/Packages/manifest.json'))['dependencies']
+    locked = json.loads(read('unity/Packages/packages-lock.json'))['dependencies']
+    require(direct == {k: v['version'] for k, v in locked.items() if v['depth'] == 0},
+            'Unity manifest and locked direct dependencies differ')
+    for name, entry in locked.items():
+        require(set(entry['dependencies']) <= locked.keys(), 'unresolved lock dependency of ' + name)
+    settings = read('unity/ProjectSettings/ProjectSettings.asset')
+    for field in ('activeInputHandler: 0', 'ForceInternetPermission: 1'):
+        require('  ' + field in settings.splitlines(), 'check Android setting ' + field)
+    setup = read('unity/Assets/Editor/AndroidSetup.cs')
+    for token in ('public static void Configure()', 'ConfigureXR();', 'ConfigureRenderer();',
+                  'ValidateScene(scene);', 'new EditorBuildSettingsScene(ScenePath, true)',
+                  'ValidatePrism("PulsePrism",', 'ValidatePrism("PulsePrismMobile",'):
+        require(token in setup, 'missing Android setup step ' + token)
+    print(f'PASS · {len(direct)} direct packages, lock references and Android setup source checks')
+
+
 def check_unity_assets():
+    check_android_inputs()
     assets = ROOT / 'unity/Assets'
     guids = set()
     for entry in assets.rglob('*'):

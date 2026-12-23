@@ -1,0 +1,14 @@
+{
+  "candidate": "0.1.0-rc.2",
+  "scope": "source-only",
+  "baseCommit": "f397cba7a0eeb66ec0c15694dba8c9e0c3c9e03b",
+  "productName": "Pulse Arena AR",
+  "package": "com.gamingworld.pulsearena",
+  "bundleVersion": "0.1.0",
+  "AndroidBundleVersionCode": 1,
+  "AndroidMinSdkVersion": 26,
+  "AndroidTargetSdkVersion": 36,
+  "sourceZipSha256": "8af615a123355cdf7457595b1446bd8b6fd13c7926fcbac1a56e4d67d1396c5b",
+  "g5": "HOLD",
+  "authorizedActions": []
+}

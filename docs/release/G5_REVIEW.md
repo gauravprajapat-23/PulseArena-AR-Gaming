@@ -1,6 +1,6 @@
 # G5 decision · Hold release
 
-**21 December 2026 · AR-P10-04 and AR-P10-05 · 0.1.0-rc.2**
+**23 December 2026 · AR-P10-04 and AR-P10-05 · 0.1.0-rc.3**
 
 The [source snapshot](candidate.json) is available for private review. G5 acceptance is blocked. There is no signed candidate, release sign-off or permission to distribute. The [initial review](../qa/evidence/AR-P10.md), [LAN retest](../qa/evidence/AR-P10B.md) and [tracker](../../DEVELOPMENT_TRACKER.md) document the work that can be evaluated today.
 
