@@ -24,10 +24,17 @@ namespace PulseArena
             root.gameObject.SetActive(false);
             guide = MaterialFor(shader);
             accent = MaterialFor(shader);
-            var facets = MaterialFor(shader);
+            try { LoadAlloy(); }
+            catch (UnityException e)
+            {
+                alloy = null;
+                Debug.LogWarning("[PulseArena] Optional model import failed. " + e.Message);
+            }
+            if (!alloy) Debug.LogWarning("[PulseArena] Alloy unavailable. Using procedural geometry.");
             sourceShader = shader;
             pad = Part("Surface guide", Ring(.105f, .007f, 12), guide);
-            crystal = Part("Prism", Gem(), facets);
+            crystal = alloy ? Part("Prism",alloyPrism,alloy,false) :
+                Part("Prism",Gem(),MaterialFor(shader));
             halo = Part("Focus ring", Ring(.083f, .0038f, 6), accent);
             orbit = Part("Orbit", Ring(.093f, .0025f, 3), accent);
         }
@@ -39,7 +46,7 @@ namespace PulseArena
             return material;
         }
 
-        Transform Part(string name, Mesh mesh, Material material)
+        Transform Part(string name, Mesh mesh, Material material, bool owned = true)
         {
             var part = new GameObject(name);
             part.transform.SetParent(root, false);
@@ -48,7 +55,7 @@ namespace PulseArena
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            meshes.Add(mesh);
+            if (owned) meshes.Add(mesh);
             return part.transform;
         }
 

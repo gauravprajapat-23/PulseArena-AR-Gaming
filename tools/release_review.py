@@ -12,6 +12,11 @@ ROOT = Path(__file__).resolve().parents[1]
 RELEASE = ROOT / "docs/release"
 SETTINGS = "unity/ProjectSettings/ProjectSettings.asset"
 EXTENSIONS = {".cs", ".meta", ".shader", ".asset", ".txt", ".asmdef", ".json", ".md", ".svg"}
+ALLOY = "unity/Assets/PulseArena/Runtime/Resources/Alloy/"
+ART_FILES = {ALLOY + name + ".obj" for name in (
+    "Mite", "MiteWings", "Orbiter", "OrbiterRotor", "Sentinel", "SentinelJaws",
+    "Guardian", "GuardianCrown", "Prism", "Reactor", "ReactorDock"
+)} | {ALLOY + "AlloyAtlas.png"}
 LIMITS = {"title": 30, "short": 80, "full": 4000}
 
 
@@ -44,6 +49,7 @@ def archive(files):
             path = PurePosixPath(name)
             if (not path.is_relative_to("unity") or ".." in path.parts or "\\" in name
                     or str(path) != name or (path.suffix not in EXTENSIONS
+                    and name not in ART_FILES
                     and name not in {"unity/Assets/PulseArena/Runtime/Lan/link.xml",
                                      "unity/ProjectSettings/PackageManager.policy"})):
                 raise ValueError("Unexpected source path " + name)

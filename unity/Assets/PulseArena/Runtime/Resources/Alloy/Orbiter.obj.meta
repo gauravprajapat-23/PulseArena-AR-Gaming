@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 7dc730fd11514a8f9d633abd7818507e
+ModelImporter:
+  serializedVersion: 22200
+  materials:
+    materialImportMode: 0
+  meshes:
+    globalScale: 1
+    useFileScale: 0
+    addColliders: 0
+    meshCompression: 0
+  importAnimation: 0
+  externalObjects: {}
+  userData:
+  assetBundleName:
+  assetBundleVariant:

@@ -60,9 +60,9 @@ namespace PulseArena
             shared.SetParent(root,false);
             shared.gameObject.SetActive(false);
             var paint = MaterialFor(sourceShader);
-            Transform Add(string name, Mesh mesh, Material tint)
+            Transform Add(string name, Mesh mesh, Material tint, bool owned = true)
             {
-                var part = Part(name,mesh,tint);
+                var part = Part(name,mesh,tint,owned);
                 part.SetParent(shared,false);
                 return part;
             }
@@ -71,10 +71,18 @@ namespace PulseArena
             prisms[0] = Add("Triangle",CircuitMesh(3,Ice),paint);
             prisms[1] = Add("Square",CircuitMesh(4,Violet),paint);
             prisms[2] = Add("Hexagon",CircuitMesh(6,Amber),paint);
-            drone = Add("Reactor threat",DroneMesh(Drone.Orbiter,Coral),paint);
+            if (alloy)
+            {
+                var threat = CellMaterial();
+                threat.SetColor(Tint,Coral);
+                drone = Add("Reactor threat",armor[(int)Drone.Orbiter],threat,false);
+                sharedRotor = Add("Threat rotor",moving[(int)Drone.Orbiter],threat,false);
+                sharedRotor.SetParent(drone,false);
+            }
+            else drone = Add("Reactor threat",DroneMesh(Drone.Orbiter,Coral),paint);
             drone.localScale = Vector3.one * 1.27f;
-            charge = MaterialFor(sourceShader);
-            powerCell = Add("Shared reactor",Gem(),charge);
+            charge = CellMaterial();
+            powerCell = Add("Shared reactor",alloy ? cell : Gem(),charge,!alloy);
         }
 
         static void ShowPart(Transform part, bool show)
@@ -119,6 +127,7 @@ namespace PulseArena
             guide.SetColor(Tint,coop ? (integrity <= 30 ? Coral : Mint) : Ice);
             if (!coop) return;
 
+            if (sharedRotor) AnimateJoint(sharedRotor,Drone.Orbiter,elapsed,reducedMotion,false);
             drone.localRotation = Quaternion.Euler(10,angle,stage*12);
             float health = Mathf.Clamp01(integrity*.01f);
             float halfHeight = .014f + .024f*health;

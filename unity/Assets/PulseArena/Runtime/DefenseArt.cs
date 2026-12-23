@@ -30,18 +30,23 @@ namespace PulseArena
         {
             formation = new GameObject("Reactor defense").transform;
             formation.SetParent(root,false);
-            core = MaterialFor(sourceShader);
-            reactor = Part("Reactor", Gem(),core);
+            core = CellMaterial();
+            reactor = Part("Reactor",alloy ? cell : Gem(),core,!alloy);
+            if (alloy)
+            {
+                turbine = Part("Reactor dock",dock,alloy,false);
+                turbine.SetParent(formation,false);
+            }
             reactor.SetParent(formation,false);
             reactor.localPosition = Vector3.up * .049f;
             reactor.localScale = Vector3.one * .64f;
             var paint = new[] { Mint, Ice, Amber, Coral };
             for (int i=0; i<4; i++)
             {
-                models[i] = DroneMesh((Drone)i,paint[i]);
-                meshes.Add(models[i]);
+                models[i] = alloy ? armor[i] : DroneMesh((Drone)i,paint[i]);
+                if (!alloy) meshes.Add(models[i]);
             }
-            var hull = MaterialFor(sourceShader);
+            var hull = alloy ? alloy : MaterialFor(sourceShader);
             for (int i=0; i<3; i++)
             {
                 var t = new GameObject("Contact " + i).transform;
@@ -52,6 +57,12 @@ namespace PulseArena
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
                 ships[i] = t;
+                if (alloy)
+                {
+                    var joint = Part("Armor joint",moving[0],alloy,false);
+                    joint.SetParent(t,false);
+                    joints[i] = joint.GetComponent<MeshFilter>();
+                }
                 indicators[i] = MaterialFor(sourceShader);
                 rims[i] = Part("Shield",Ring(.059f,.004f,8),indicators[i]);
                 rims[i].SetParent(t,false);
@@ -72,22 +83,22 @@ namespace PulseArena
         public void PresentDefense(Transform anchor, DefenseRound game, bool still)
         {
             HideShared();
+            // The pool starts active on its first creation. Clear a previous solo
+            // target even when no scan frame was rendered between modes.
+            ShowPart(crystal,false);
+            ShowPart(halo,false);
+            ShowPart(orbit,false);
             if (formation == null) MakePool();
             root.SetPositionAndRotation(anchor.position,anchor.rotation);
             if (!root.gameObject.activeSelf) root.gameObject.SetActive(true);
-            if (!formation.gameObject.activeSelf)
-            {
-                crystal.gameObject.SetActive(false);
-                halo.gameObject.SetActive(false);
-                orbit.gameObject.SetActive(false);
-                formation.gameObject.SetActive(true);
-            }
+            ShowPart(formation,true);
             pad.localPosition = Vector3.up * .003f;
             bool danger = !game.Between && !game.Guided && !game.Exposed && game.HazardMs <= 1500;
             guide.SetColor(Tint,game.Guard ? Mint : danger ? Amber : Ice);
             core.SetColor(Tint,game.Reactor < 35 ? Coral : Color.white);
             float angle = still ? 0 : (float)game.MotionSeconds * 48;
             reactor.localRotation = Quaternion.Euler(0,angle,0);
+            if (turbine) turbine.localRotation = Quaternion.Euler(0,-angle*.45f,0);
             for (int i=0; i<3; i++)
             {
                 var c = game.At(i);
@@ -95,6 +106,12 @@ namespace PulseArena
                 if (ship.gameObject.activeSelf != c.Alive) ship.gameObject.SetActive(c.Alive);
                 if (!c.Alive) continue;
                 if (filters[i].sharedMesh != models[(int)c.Kind]) filters[i].sharedMesh = models[(int)c.Kind];
+                if (alloy)
+                {
+                    var joint = joints[i];
+                    if (joint.sharedMesh != moving[(int)c.Kind]) joint.sharedMesh = moving[(int)c.Kind];
+                    AnimateJoint(joint.transform,c.Kind,(float)game.MotionSeconds,still,game.Exposed);
+                }
                 ship.localPosition = Local(game.Position(i,still));
                 ship.localRotation = Quaternion.Euler(0,0,c.Kind == Drone.Orbiter ? angle :
                     game.Boss ? angle * .3f : 0);

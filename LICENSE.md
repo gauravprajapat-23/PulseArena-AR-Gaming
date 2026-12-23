@@ -24,3 +24,7 @@ For each future asset, record the author, origin URL, version, license, attribut
 ### AR-P10 review artwork
 
 Pulse Arena project · 21 December 2026 · 0.1.0-rc.1. The [icon](docs/release/artwork/icon.svg) and [feature graphic](docs/release/artwork/feature.svg) were drawn for this repository with vector primitives. The [review sheet](docs/release/PREVIEWS.md) comes from the project's original browser prototype using synthetic game state. No external artwork was imported. These assets retain the private project terms above. Name clearance, promotional rights and distribution approval are pending.
+
+### Alloy models and material
+
+Pulse Arena project · 23 December 2026 · v1. The [source generator](tools/alloy.mjs), [eleven meshes, atlas and shader](unity/Assets/PulseArena/Runtime/Resources/Alloy), [joint motion](unity/Assets/PulseArena/Runtime/AlloyArt.cs) and [Blender preview](docs/Alloy.jpg) are original project work. No external model, texture or animation library was imported. The private terms above apply. No external attribution is required for this art.

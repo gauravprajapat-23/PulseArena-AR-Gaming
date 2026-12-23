@@ -51,3 +51,13 @@ if ($LASTEXITCODE -ne 0) { throw "Android build failed. See $logs/build.log" }
 - The ARCore build processor adds camera permission, the required AR hardware and service declarations, and `unityplayer.SkipPermissionsDialog=true`. The [manifest check](Assets/Editor/GeneratedManifestCheck.cs) rejects a Gradle project missing any of those settings.
 
 If configuration reports a scene mismatch, repair the saved scene or back it up outside `Assets` with its meta file and rerun setup. Check [AndroidSetup.cs](Assets/Editor/AndroidSetup.cs) for the component checks. A successful host build or Editor test cannot establish real camera output, spatial lock, thermal behavior or a G1 pass.
+
+## Alloy artwork
+
+![Mite, Orbiter and Sentinel above Guardian, Prism and the reactor dock](../docs/Alloy.jpg)
+
+This is a Blender model preview. The [Alloy folder](Assets/PulseArena/Runtime/Resources/Alloy) is checked in. Unity imports its OBJ meshes in metres and the 256 × 256 UV atlas. Cloud builds need no Blender installation, asset downloads or generation script. Only artists regenerating these files need Node 22.2+ and `node tools/alloy.mjs` from the repository root.
+
+In Target Lab, check the prism band and focus rings. In Defense, check the Mite wing tilt, Orbiter rotor, Sentinel jaws, rotating reactor dock and Guardian crown opening. Switch on Reduced motion and verify the decorative movement stops. In LAN Reactor, verify the threat rotor follows the objective while the power cell remains at the marker. Joint poses use the match clock in [AlloyArt.cs](Assets/PulseArena/Runtime/AlloyArt.cs). No Animator setup is required.
+
+If the optional resources fail validation, the procedural meshes remain available. Check the player log for `Alloy unavailable`. Run the AlloyTests EditMode tests to identify missing or incorrectly scaled imports.
