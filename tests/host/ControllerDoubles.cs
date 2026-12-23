@@ -59,8 +59,14 @@ namespace UnityEngine
     public class Shader : Object { public bool isSupported = true; }
     public static class Resources
     {
-        public static bool Missing;
-        public static T Load<T>(string name) where T : new() => Missing ? default : new T();
+        public static bool Missing, MissingPrimary, UnsupportedPrimary;
+        public static T Load<T>(string name) where T : new()
+        {
+            if (Missing || (MissingPrimary && name == "PulsePrism")) return default;
+            var item = new T();
+            if (item is Shader shader && name == "PulsePrism") shader.isSupported = !UnsupportedPrimary;
+            return item;
+        }
     }
     public enum KeyCode { Escape }
     public static class Input { public static bool Held; public static bool GetMouseButton(int button) => Held; public static bool GetKeyDown(KeyCode key) => false; }

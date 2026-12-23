@@ -163,6 +163,24 @@ namespace PulseArena.Tests
             Assert.IsEmpty(PlayerPrefs.GetString("guestId"));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void MobilePrismRecoversStartupWithoutRetry(bool missing)
+        {
+            GuestStore.Clear(root);
+            PlayerPrefs.DeleteAll();
+            Resources.MissingPrimary = missing;
+            Resources.UnsupportedPrimary = !missing;
+            try
+            {
+                Open(false);
+                Advance(6);
+                Expect("Play as Guest");
+                Assert.IsFalse(room.IsRunning);
+            }
+            finally { Resources.MissingPrimary = Resources.UnsupportedPrimary = false; }
+        }
+
         [Test]
         public void StartupCanRetryMissingArtAndDoesNotTrustAnIncompleteGuest()
         {
@@ -176,7 +194,8 @@ namespace PulseArena.Tests
                 Expect("Graphics unavailable");
                 Assert.IsFalse(room.IsRunning);
                 Tap("Retry");
-                Expect("Retry");
+                Advance();
+                Expect("Retry 1 failed");
             }
             finally { Resources.Missing = false; }
             Tap("Retry");

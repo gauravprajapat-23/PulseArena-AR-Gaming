@@ -31,10 +31,38 @@ namespace PulseArena
             RestoreGuest();
         }
 
+        int graphicsAttempts;
+        string graphicsFailure = "Graphics unavailable.";
+
+        static bool TryPrism(string resource, out Shader shader)
+        {
+            shader = Resources.Load<Shader>(resource);
+            if (shader && shader.isSupported) return true;
+            Debug.LogWarning($"[PulseArena] {resource} {(shader ? "unsupported" : "missing")}");
+            return false;
+        }
+
         void TryLoadArt()
         {
-            var shader = Resources.Load<Shader>("PulsePrism");
-            if (shader && shader.isSupported && art == null) art = new ArenaArt(shader);
+            if (art != null) return;
+            graphicsAttempts++;
+            if (TryPrism("PulsePrism", out var primary))
+                art = new ArenaArt(primary);
+            else if (TryPrism("PulsePrismMobile", out var mobile))
+            {
+                art = new ArenaArt(mobile);
+                Debug.Log("[PulseArena] Using mobile prism shader.");
+            }
+            else
+            {
+                graphicsFailure = !primary && !mobile
+                    ? "Graphics unavailable. Shader files missing. Install the latest APK."
+                    : "Graphics unavailable. Device could not load either shader.";
+                if (graphicsAttempts > 1) graphicsFailure += $" Retry {graphicsAttempts - 1} failed.";
+#if !PULSE_ARENA_HOST
+                Debug.LogWarning($"[PulseArena] {graphicsFailure} GPU={SystemInfo.graphicsDeviceName} API={SystemInfo.graphicsDeviceType}");
+#endif
+            }
         }
 
         void ResetGuest()
@@ -248,7 +276,7 @@ namespace PulseArena
             {
                 Crest(new Vector2(x+115,y+145),124);
                 Text(new Rect(x+224,y+40,310,50),"Pulse Arena",36,Color.white,true,TextAnchor.MiddleLeft);
-                Text(new Rect(x+224,y+96,310,72),art==null ? "Graphics unavailable. Check the prism shader." :
+                Text(new Rect(x+224,y+96,310,72),art==null ? graphicsFailure :
                     shell==Shell.Launch ? "Loading your local profile…" :
                     "Your table becomes the arena. Play offline or connect on private Wi-Fi.",17,Soft,false,TextAnchor.MiddleLeft);
                 if (art==null)
