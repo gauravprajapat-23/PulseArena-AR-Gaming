@@ -161,6 +161,19 @@ namespace PulseArena.Tests
             finally { ARSession.notTrackingReason = NotTrackingReason.None; }
         }
 
+        [TestCase("Target Lab", "Pulse")]
+        [TestCase("Drone Defense", "Fire")]
+        [TestCase("Core Guardian", "Fire")]
+        public void SafetyMissingCameraBetweenRepaintAndInputPausesWithoutCrash(string name,string button)
+        {
+            StartMode(name);
+            typeof(RoomProvider).GetProperty(nameof(RoomProvider.Camera)).SetValue(room,null);
+            Tap(button);
+            Expect("AR components unavailable");
+            Assert.IsFalse(room.IsRunning || frames.enabled);
+            Assert.IsNull(room.Anchor);
+        }
+
         [Test]
         public void SafetyLanHeatWarningTakesPriorityOverInviteNotice()
         {

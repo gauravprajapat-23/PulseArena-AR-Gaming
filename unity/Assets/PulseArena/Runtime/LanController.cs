@@ -306,6 +306,11 @@ namespace PulseArena
         {
             if (scanning || (placed && lan.CanPlay && visibleTarget > 0))
             {
+                if (placed && !room.Camera)
+                {
+                    LanTracking();
+                    return;
+                }
                 float scale = Mathf.Min(Screen.safeArea.width/604f,Screen.safeArea.height/348f);
                 var center = room.Camera ? room.Camera.pixelRect.center : new Vector2(Screen.width/2,Screen.height/2);
                 cross = new Vector2((center.x-Screen.safeArea.x)/scale,(Screen.safeArea.yMax-center.y)/scale);

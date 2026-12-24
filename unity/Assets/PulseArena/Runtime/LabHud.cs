@@ -53,6 +53,13 @@ namespace PulseArena
                 if (panel == MenuPanel.Lan) { DrawLan(); return; }
                 if (screen == ScreenState.Scanning || screen == ScreenState.Active)
                 {
+                    // An AR component can disappear after Update but before GUI input.
+                    // Pause the active session before any HUD code uses the missing camera.
+                    if (screen == ScreenState.Active && !room.Camera)
+                    {
+                        CheckTracking();
+                        return;
+                    }
                     var center = room.Camera ? room.Camera.pixelRect.center : new Vector2(Screen.width/2f, Screen.height/2f);
                     cross = new Vector2((center.x - safe.x) / scale, (Screen.height - center.y - top) / scale);
                     PlayHud();

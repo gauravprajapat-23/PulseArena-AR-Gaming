@@ -1,5 +1,5 @@
 # Pulse Arena AR — Development Tracker
-**Version 1.13 · 25 December 2026 · Virtual-input and AR-calibration host follow-up passed · Device QA pending · G5 blocked**
+**Version 1.14 · 25 December 2026 · Virtual-input and AR-calibration host follow-up passed · Device QA pending · G5 blocked**
 
 ## Execution rules
 - Attach evidence before closing a task. Use [verification gates](docs/qa/GATES.md) and the [run template](docs/qa/RECORD.md).
@@ -189,6 +189,7 @@
 | 21 December 2026 | AR-P10B-01 through AR-P10B-04 | Linux, paired TLS loopback, Unity managed provider, synthetic loss and Chromium | 336 C#, 42 Python, 15 JavaScript, 11 billing assertions and 240 layouts passed. G3 and G5 open | [Security and timing](docs/qa/evidence/AR-P10B.md) |
 
 | 25 December 2026 | Virtual input and AR calibration follow-up | Linux, synthetic Unity/XR, game viewport, loopback TLS | 351 C#, 50 Python, 15 JavaScript and structural checks passed; no device/Unity acceptance | [Virtual input and tracking](docs/qa/evidence/AR-AIM-2026-12-25.md) |
+| 25 December 2026 | AR component interruption during HUD input | Linux, synthetic missing camera between update and GUI input, loopback TLS | 4 reproduced errors/failed pause behaviors fixed; 355/355 full C# host regressions passed; native acceptance remains open | [Recovery follow-up](docs/qa/evidence/AR-AIM-2026-12-25.md#camera-interruption-follow-up) |
 
 ## Outstanding validation
 

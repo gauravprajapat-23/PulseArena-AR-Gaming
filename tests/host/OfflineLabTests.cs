@@ -148,8 +148,9 @@ namespace PulseArena.Tests
             Place();
         }
 
-        [Test]
-        public void LanSprintRequiresPlacementAndStopsOnTrackingLoss()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LanSprintRequiresPlacementAndStopsOnTrackingLoss(bool missingCamera)
         {
             Tap("Modes");
             Tap("LAN rooms");
@@ -195,8 +196,16 @@ namespace PulseArena.Tests
             Tap("Pulse");
             Advance();
             Assert.AreEqual(100,host.Score(1));
-            background.backgroundRenderingEnabled = false;
-            Advance();
+            if (missingCamera)
+            {
+                typeof(RoomProvider).GetProperty(nameof(RoomProvider.Camera)).SetValue(room,null);
+                Tap("Pulse");
+            }
+            else
+            {
+                background.backgroundRenderingEnabled = false;
+                Advance();
+            }
             Assert.IsFalse(host.Ready(1));
             Assert.IsFalse(host.Placed(1));
             Assert.IsFalse(host.CanPlay);
