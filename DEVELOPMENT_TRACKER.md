@@ -1,5 +1,5 @@
 # Pulse Arena AR — Development Tracker
-**Version 1.12 · 21 December 2026 · AR-P10B host checks passed · Device QA pending · G5 blocked**
+**Version 1.13 · 25 December 2026 · Virtual-input and AR-calibration host follow-up passed · Device QA pending · G5 blocked**
 
 ## Execution rules
 - Attach evidence before closing a task. Use [verification gates](docs/qa/GATES.md) and the [run template](docs/qa/RECORD.md).
@@ -187,6 +187,8 @@
 | 21 December 2026 | AR-P09-01 through AR-P09-08 | Linux, simulated XR, loopback, managed references and Chromium | 315 C#, 36 Python, 15 JavaScript, 11 billing assertions and 240 layouts passed. Physical acceptance pending | [Regression and failure log](docs/qa/evidence/AR-P09.md) |
 | 21 December 2026 | AR-P10-01 through AR-P10-05 | Linux, synthetic XR, loopback, managed references and Chromium | 318 C#, 42 Python, 15 JavaScript, 11 billing assertions and 240 layouts passed. G5 blocked | [Source and release review](docs/qa/evidence/AR-P10.md) |
 | 21 December 2026 | AR-P10B-01 through AR-P10B-04 | Linux, paired TLS loopback, Unity managed provider, synthetic loss and Chromium | 336 C#, 42 Python, 15 JavaScript, 11 billing assertions and 240 layouts passed. G3 and G5 open | [Security and timing](docs/qa/evidence/AR-P10B.md) |
+
+| 25 December 2026 | Virtual input and AR calibration follow-up | Linux, synthetic Unity/XR, game viewport, loopback TLS | 351 C#, 50 Python, 15 JavaScript and structural checks passed; no device/Unity acceptance | [Virtual input and tracking](docs/qa/evidence/AR-AIM-2026-12-25.md) |
 
 ## Outstanding validation
 

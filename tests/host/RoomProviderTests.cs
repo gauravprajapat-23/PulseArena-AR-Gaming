@@ -138,6 +138,69 @@ namespace PulseArena.Tests
         }
 
         [Test]
+        public void OverheadViewCanPlaceOnTrackedHorizontalTable()
+        {
+            var camera = Locate<Camera>();
+            camera.transform.forward = new Vector3(0,-1,0);
+            camera.transform.up = new Vector3(0,0,1);
+            Scan();
+            Assert.IsTrue(room.HasCandidate, "A straight-down view is valid for a tabletop.");
+            Assert.IsTrue(room.CanPlace);
+            Assert.IsTrue(room.TryPlace());
+            Advance();
+            Assert.IsNotNull(room.Anchor);
+            Assert.IsTrue(room.IsTracking);
+        }
+
+        [Test]
+        public void ReferenceArmSampleCannotCreateAnArenaPlacement()
+        {
+            Scan();
+            var hit = Locate<ARRaycastManager>().hit;
+            hit.pose = new Pose(new Vector3(.4f,0,0),Quaternion.identity);
+            room.RestartSample(true);
+            for (int i=0;i<6;i++) Advance();
+            Assert.IsTrue(room.MarkerSteady);
+            Assert.IsFalse(room.CanPlace);
+            Assert.IsFalse(room.TryPlace());
+            Assert.IsNull(room.Anchor);
+            room.RestartSample();
+            for (int i=0;i<6;i++) Advance();
+            Assert.IsFalse(room.HasCandidate);
+            hit.pose = new Pose(default,Quaternion.identity);
+            for (int i=0;i<6;i++) Advance();
+            Assert.IsTrue(room.TryPlace());
+            Advance();
+            Assert.IsTrue(room.IsTracking);
+        }
+
+        [Test]
+        public void MissingManagerRevokesRoomWithoutNullDereference()
+        {
+            Scan();
+            typeof(RoomProvider).GetField("planes",BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(room,null);
+            Assert.IsFalse(room.IsTracking);
+            Assert.IsFalse(room.CanPlace);
+            Advance();
+            Assert.IsFalse(room.IsRunning);
+            StringAssert.Contains("AR components unavailable",room.Hint);
+            Assert.IsFalse(Locate<ARCameraManager>().enabled);
+        }
+
+        [Test]
+        public void TrackingTimeoutPreservesSpecificFailureReason()
+        {
+            room.StartRoom();
+            ARSession.state = ARSessionState.SessionInitializing;
+            ARSession.notTrackingReason = NotTrackingReason.InsufficientLight;
+            Advance(15.1);
+            Assert.IsFalse(room.IsRunning);
+            StringAssert.Contains("Too dark",room.Hint);
+            Assert.IsFalse(Locate<ARCameraBackground>().enabled);
+        }
+
+        [Test]
         public void VerticalOrDistantHitsRejected()
         {
             Scan();

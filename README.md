@@ -8,7 +8,7 @@ Choose **Play Solo** for the mode list. **Guided defense** teaches the first wav
 
 **Target Lab** is a 60-second tabletop AR game for one player. Point a supported Android phone at a textured table, place the arena, then turn your phone to line up a floating crystal with the reticle. Tap **Pulse** to tag it. Each hit shifts the next target to a different position around the same real-world spot.
 
-The [native Android project](unity/README.md) uses Unity, AR Foundation and ARCore. It supports aiming with the phone and directly tapping the prism. The [WebXR experiment](prototype/target-lab/) is also available for a browser trial. Both use original geometry.
+The [native Android project](unity/README.md) uses Unity, AR Foundation and ARCore. It supports interactions with spawned virtual game objects by pointing the phone or directly tapping the prism. The camera tracks the tabletop, not people; there is no physical-person targeting. The [virtual input and AR calibration follow-up](docs/qa/evidence/AR-AIM-2026-12-25.md) has host evidence; actual Android acceptance is pending. The [WebXR experiment](prototype/target-lab/) is also available for a browser trial. Both use original geometry.
 
 **Play Together** requires the same secure room version on all phones and offers [Pulse Duel, Arena Circuit and Team Reactor](unity/SHARED_AR.md) on a shared table using an [A4 marker](unity/SharedMarker.svg). [LAN Sprint](unity/LAN.md) keeps separate placements. Use trusted private Wi-Fi. [Host verification](docs/qa/evidence/AR-P05.md) covers synthetic tracking and local sockets. Handset validation remains pending.
 

@@ -47,10 +47,19 @@ namespace PulseArena
         TrackableId surface;
         double firstHitTime, lastHitTime;
         Vector3 firstHit, markerSample;
-        double markerSince;
+        double markerSince, candidateRadius;
+        bool markerArmSample;
         public TrackableId CandidateSurface => surface;
-        public bool MarkerSteady => CanPlace && lastHitTime-markerSince >= .35;
-        public void RestartSample() => HasCandidate = false;
+        // F/R reference points are samples, not arena placements. The first
+        // and final O still require the normal placement clearance.
+        public bool MarkerSteady => SampleReady && (markerArmSample || CanPlace) &&
+            lastHitTime-markerSince >= .35;
+        public void RestartSample(bool arm = false)
+        {
+            markerArmSample = arm;
+            HasCandidate = false;
+            candidateRadius = 0;
+        }
 
         public Camera Camera { get; private set; }
         public string Hint { get; private set; } = "Check your play space before starting.";
@@ -67,11 +76,15 @@ namespace PulseArena
         public double ClearanceMetres { get; private set; }
         const double PlacementInset = .03;
         const double DriftInset = .01;
+        const double MarkerSampleInset = .005;
         public int ThermalStatus { get; private set; } = -1;
         public bool IsTooHot => ThermalStatus >= 3;
         public bool IsTracking => IsRunning && PauseReason.Length == 0;
-        public bool CanPlace => HasCandidate && !IsPlacing && !placed && IsTracking &&
+        bool SampleReady => HasCandidate && !IsPlacing && !placed && IsTracking &&
             lastHitTime - firstHitTime >= .35 && Now - lastHitTime <= .2;
+        public bool CanPlace => !markerArmSample && SampleReady &&
+            candidateRadius >= LabRound.MinimumClearance + PlacementInset;
+        bool SceneReady => session && planes && rays && anchors && frames && background && Camera;
         static double Now => Time.realtimeSinceStartupAsDouble;
 
         public string PauseReason
@@ -81,6 +94,7 @@ namespace PulseArena
                 if (IsTooHot) return "Phone is too warm. Let it cool before resuming.";
                 if (!IsRunning) return Hint;
                 if (suspended || !Application.isFocused) return "Session interrupted.";
+                if (!SceneReady) return "AR components unavailable. Reopen the arena and retry.";
                 if (ARSession.state != ARSessionState.SessionTracking)
                 {
                     switch (ARSession.notTrackingReason)
@@ -128,7 +142,7 @@ namespace PulseArena
             NeedsSettings = IsUnsupported = false;
             ThermalStatus = AndroidRoomServices.ThermalStatus(ThermalStatus);
             if (IsTooHot) { Hint = PauseReason; return; }
-            if (!session || !planes || !rays || !anchors || !frames || !background || !Camera)
+            if (!SceneReady)
             {
                 Hint = "AR scene incomplete. Run the project setup in Unity.";
                 return;
@@ -192,6 +206,11 @@ namespace PulseArena
                 yield break;
             }
             if (IsTooHot) { Fail(PauseReason); yield break; }
+            if (!SceneReady)
+            {
+                Fail("AR scene incomplete. Run the project setup in Unity.");
+                yield break;
+            }
 
             IsStarting = false;
             IsRunning = true;
@@ -246,6 +265,7 @@ namespace PulseArena
             }
             if (!IsRunning) return;
             if (IsTooHot) { Fail(PauseReason); return; }
+            if (!SceneReady) { Fail("AR components unavailable. Reopen the arena and retry."); return; }
             if (!planes.isActiveAndEnabled || !rays.isActiveAndEnabled || !anchors.isActiveAndEnabled)
             {
                 Fail("Plane or anchor tracking unavailable. Check AR services and retry.");
@@ -258,7 +278,7 @@ namespace PulseArena
                 if (IsPlacing) ClearPlacement();
                 Hint = PauseReason;
                 if (!placed && Now > startDeadline)
-                    Fail("Cannot track this space. Check lighting, AR services and camera access, then retry.");
+                    Fail(Hint + " Check AR services and retry.");
                 return;
             }
             if (!scanOrigin.HasValue)
@@ -341,13 +361,23 @@ namespace PulseArena
                     if (!(hit.distance >= .65f && hit.distance <= 2.25f)) continue;
                     Vector3 point = hit.pose.position;
                     double radius = PlaneRadius(plane, point);
-                    if (radius < LabRound.MinimumClearance + PlacementInset)
+                    double minimum = markerArmSample ? MarkerSampleInset :
+                        LabRound.MinimumClearance + PlacementInset;
+                    if (radius < minimum)
                     {
                         nearEdge |= radius > 0;
                         continue;
                     }
                     Vector3 facing = Vector3.ProjectOnPlane(Camera.transform.forward, Vector3.up);
-                    if (!(facing.sqrMagnitude > .01f) || !(point.sqrMagnitude < float.PositiveInfinity)) continue;
+                    float horizontal = facing.sqrMagnitude;
+                    if (!(horizontal >= 0 && horizontal < float.PositiveInfinity)) continue;
+                    // A straight-down camera has no horizontal forward vector.
+                    // Use the image's top direction for the virtual arena yaw.
+                    // This accepts an otherwise valid raycast, never invents a plane.
+                    if (horizontal <= .01f)
+                        facing = Vector3.ProjectOnPlane(Camera.transform.up, Vector3.up);
+                    if (!(facing.sqrMagnitude > .01f && facing.sqrMagnitude < float.PositiveInfinity) ||
+                        !(point.sqrMagnitude < float.PositiveInfinity)) continue;
                     double now = Now;
                     if (!HasCandidate || surface != hit.trackableId || now-lastHitTime > .2 ||
                         Vector3.Distance(markerSample, point) > .008f)
@@ -363,14 +393,18 @@ namespace PulseArena
                         surface = hit.trackableId;
                     }
                     Candidate = new Pose(point, Quaternion.LookRotation(facing, Vector3.up));
+                    candidateRadius = radius;
                     HasCandidate = true;
                     lastHitTime = now;
-                    Hint = CanPlace ? "Table found. Place the arena." : "Hold steady over the table.";
+                    Hint = markerArmSample ? "Hold steady over the reference point." :
+                        CanPlace ? "Table found. Place the arena." : "Hold steady over the table.";
                     return;
                 }
             }
             HasCandidate = false;
-            Hint = nearEdge ? "Aim nearer the centre of a wider table." :
+            candidateRadius = 0;
+            Hint = nearEdge ? markerArmSample ? "Keep the reference point inside the tracked table." :
+                "Aim nearer the centre of a wider table." :
                 "Scan a flat, textured table from 0.65 to 2.25 m away.";
         }
 
@@ -425,6 +459,8 @@ namespace PulseArena
         {
             placementId++;
             IsPlacing = placed = HasCandidate = false;
+            markerArmSample = false;
+            candidateRadius = 0;
             ClearanceMetres = 0;
             RemoveAnchor(anchor);
             anchor = null;

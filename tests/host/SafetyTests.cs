@@ -17,6 +17,7 @@ namespace PulseArena.Tests
             Tap("Allow camera");
             Tap("Continue");
             Expect("clear private space");
+            Expect("virtual game objects, not people");
             Tap("Space is clear");
             HostScene.Invoke(game,"OnApplicationFocus",false);
             Draw();

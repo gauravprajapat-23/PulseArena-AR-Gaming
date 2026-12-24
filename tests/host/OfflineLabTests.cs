@@ -188,6 +188,10 @@ namespace PulseArena.Tests
             Assert.IsTrue(host.CanStart);
             Tap("Start sprint");
             Advance();
+            room.Camera.pixelRect = new Rect(250,0,300,360);
+            Draw(EventType.MouseDown,new Vector2(200,155));
+            Draw(EventType.MouseUp,new Vector2(200,155));
+            Assert.Zero(host.Score(1), "Black-margin taps must not submit a LAN game action.");
             Tap("Pulse");
             Advance();
             Assert.AreEqual(100,host.Score(1));
@@ -277,6 +281,40 @@ namespace PulseArena.Tests
             Assert.IsFalse(room.IsRunning);
         }
 
+        [Test]
+        public void SharedReferenceArmCanBeSampledOnAnOtherwiseValidTable()
+        {
+            Tap("Modes");
+            Tap("LAN rooms");
+            using var tcp = TcpLanTransport.Listen("127.0.0.1",0);
+            using var host = LanRoom.Host(tcp,"122333",LanMode.Duel);
+            using var peer = LanRoom.Join(TcpLanTransport.Connect("127.0.0.1",tcp.HostPin,tcp.Port),"122333");
+            game.AttachTestLan(host);
+            for (int i=0;i<500 && !peer.Connected;i++)
+            {
+                peer.Poll(0);
+                HostScene.Invoke(game,"Update");
+                System.Threading.Thread.Sleep(1);
+            }
+            Assert.IsTrue(peer.Connected);
+            Draw();
+            // O has .29m clear radius: final placement is valid. Each arm is
+            // .12m from O so has .17m clearance, below the solo placement inset.
+            var plane = (ARPlaneManager)SceneObject.Scene[typeof(ARPlaneManager)];
+            plane.plane.boundary = new[] { new Vector2(-.29f,-.29f), new Vector2(.29f,-.29f),
+                new Vector2(.29f,.29f), new Vector2(-.29f,.29f) };
+            Tap("I’m 18+ · Scan table");
+            ARSession.state = ARSessionState.SessionTracking;
+            Mark("O",0,0);
+            Mark("F",.12f,0);
+            Mark("R",0,-.12f);
+            Mark("O again",0,0);
+            Advance();
+            Assert.IsTrue(host.Placed(1));
+            Assert.GreaterOrEqual(room.ClearanceMetres,.25);
+            Tap("End room");
+        }
+
         [TestCase(LanMode.Duel)]
         [TestCase(LanMode.Circuit)]
         [TestCase(LanMode.Reactor)]
@@ -355,6 +393,98 @@ namespace PulseArena.Tests
         {
             var pos = ArenaArt.Current.Position(index,PlayerPrefs.GetInt("reduceMotion",0) == 1);
             HostScene.Aim = new Vector3((float)pos.X,(float)pos.Y-.16f,1+(float)pos.Z);
+        }
+
+        [Test]
+        public void VirtualPrismTapOutsideCameraViewportDoesNotCount()
+        {
+            Tap("I’m 18+ and ready");
+            Place();
+            // Screen is 800x360, but the synthetic camera draws only a
+            // central viewport. A tap in the black margin has no game target.
+            room.Camera.pixelRect = new Rect(250,0,300,360);
+            var art = (ArenaArt)typeof(TargetLab).GetField("art",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(game);
+            HostScene.Aim = art.Center - room.Camera.transform.position;
+            var margin = new Vector2(200,155);
+            Draw(EventType.MouseDown,margin);
+            Draw(EventType.MouseUp,margin);
+            Advance();
+            Assert.IsTrue(GUI.Labels.ContainsKey("0 pts"), "A tap outside the rendered AR viewport is not a game attempt.");
+            Assert.IsFalse(GUI.Labels.ContainsKey("100 pts"));
+            Tap("Pulse");
+            Advance();
+            Assert.IsTrue(GUI.Labels.ContainsKey("100 pts"));
+        }
+
+        [Test]
+        public void VirtualTapConvertsInsetHudPositionToCameraPixels()
+        {
+            Screen.width = 1280;
+            Screen.height = 720;
+            Screen.safeArea = new Rect(100,40,1080,640);
+            room.Camera.pixelRect = Screen.safeArea;
+            Draw();
+            Tap("I’m 18+ and ready");
+            Place();
+            var art = (ArenaArt)typeof(TargetLab).GetField("art",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(game);
+            HostScene.Aim = art.Center - room.Camera.transform.position;
+            var logical = new Vector2(300,160);
+            Draw(EventType.MouseDown,logical);
+            float scale = Math.Min(1080f/604,640f/348);
+            Assert.AreEqual(100 + logical.x*scale,HostScene.LastRayPixels.x,.001);
+            Assert.AreEqual(680 - logical.y*scale,HostScene.LastRayPixels.y,.001);
+            Advance();
+            Assert.IsTrue(GUI.Labels.ContainsKey("100 pts"));
+        }
+
+        [Test]
+        public void VirtualDefenseTapOutsideCameraViewportDoesNotCount()
+        {
+            StartMode("Drone Defense");
+            AimAt(0);
+            room.Camera.pixelRect = new Rect(250,0,300,360);
+            var margin = new Vector2(200,155);
+            Draw(EventType.MouseDown,margin);
+            Draw(EventType.MouseUp,margin);
+            Assert.Zero(ArenaArt.Current.Attempts);
+            Tap("Fire");
+            Assert.AreEqual(1,ArenaArt.Current.Attempts);
+        }
+
+        [Test]
+        public void VirtualDefenseRepaintDropsStaleLockImmediately()
+        {
+            StartMode("Core Guardian");
+            AimAt(0);
+            Advance();
+            background.backgroundRenderingEnabled = false;
+            Draw();
+            Expect("Tracking lost");
+            Assert.IsFalse(GUI.Labels.ContainsKey("Locked"));
+        }
+
+        [Test]
+        public void VirtualDefenseLockNamesContactAndShowsShieldState()
+        {
+            StartMode("Core Guardian");
+            AimAt(0);
+            Advance();
+            Expect("Guardian · Shielded");
+            Assert.Zero(ArenaArt.Current.Attempts);
+            HostScene.Aim = new Vector3(0,1,0);
+            Advance();
+            Expect("Aim or tap a virtual drone");
+            Assert.Zero(ArenaArt.Current.Attempts);
+            AimAt(0);
+            Advance();
+            Expect("Guardian · Shielded");
+            // Loss between Update and repaint must not display a stale lock.
+            background.backgroundRenderingEnabled = false;
+            Draw();
+            Expect("Tracking lost");
+            Assert.IsFalse(GUI.Labels.Keys.Any(x => x.Contains("Guardian · Shielded")));
         }
 
         [TestCase("Drone Defense","defense",2750)]

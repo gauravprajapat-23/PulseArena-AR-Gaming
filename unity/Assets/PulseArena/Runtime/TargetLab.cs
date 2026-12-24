@@ -199,8 +199,13 @@ namespace PulseArena
             return true;
         }
 
+        // Raw touch coordinates outside the camera view are UI/letterbox taps,
+        // not interactions with a spawned virtual game object.
+        bool InGameViewport(Vector2 pixels) => room.Camera && room.Camera.pixelRect.Contains(pixels);
+
         bool AimingAtTarget(Vector2 pixels)
         {
+            if (!InGameViewport(pixels)) return false;
             // Projection-aware ray in the AR camera's world space, never against physical geometry.
             Ray ray = room.Camera.ScreenPointToRay(pixels);
             return LabRound.Intersects(Point(ray.origin), Point(ray.direction), Point(art.Center));
@@ -208,7 +213,8 @@ namespace PulseArena
 
         void Fire(Vector2 pixels, long inputId)
         {
-            if (screen != ScreenState.Active || inputId < 0 || presentedId != inputId || !CheckTracking())
+            if (screen != ScreenState.Active || inputId < 0 || presentedId != inputId ||
+                !InGameViewport(pixels) || !CheckTracking())
                 return;
             double now = Now;
             int points = round.Pulse(inputId, AimingAtTarget(pixels), now);

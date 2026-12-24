@@ -25,6 +25,7 @@ namespace PulseArena
 
         int ContactAt(Vector2 pixels)
         {
+            if (!InGameViewport(pixels)) return -1;
             Ray ray = room.Camera.ScreenPointToRay(pixels);
             int closest = -1;
             double best = double.PositiveInfinity;
@@ -98,7 +99,7 @@ namespace PulseArena
 
         void Shoot(Vector2 pixels, bool sustain)
         {
-            if (!AdvanceDefense() || presentedId != defense.Revision) return;
+            if (!InGameViewport(pixels) || !AdvanceDefense() || presentedId != defense.Revision) return;
             Shot outcome = defense.Fire(ContactAt(pixels),presentedId);
             if (outcome == Shot.Rejected) return;
             presentedId = -1;
@@ -217,7 +218,7 @@ namespace PulseArena
             _ => "Energy Bloom"
         };
 
-        string Objective()
+        string Objective(int aim)
         {
             if (defense.Guided)
                 return defense.NeedsAbility ? "Tap Phase Guard to shield the reactor" :
@@ -232,7 +233,6 @@ namespace PulseArena
                     $"Block {defense.StrikesLeft} · {strike} {defense.HazardMs/1000f:0.0}s";
                 return $"Guardian {boss.Health}/{boss.MaxHealth}    /    {window}";
             }
-            int aim = ContactAt(room.Camera.pixelRect.center);
             string symbol = "";
             for (int i=0; i<3; i++)
             {
@@ -245,6 +245,16 @@ namespace PulseArena
             }
             string cue = symbol.Length == 0 ? "Clear drones" : "Sentinel " + symbol;
             return $"{cue}   /   {strike} {defense.HazardMs/1000f:0.0}s";
+        }
+
+        string VirtualContactHint(int index)
+        {
+            if (index < 0) return "Aim or tap a virtual drone";
+            var contact = defense.At(index);
+            if (defense.Boss && !defense.Exposed) return "Guardian · Shielded";
+            if (contact.Kind == Drone.Sentinel && contact.Required != defense.Tool)
+                return $"Sentinel · {contact.Required} needed";
+            return $"{contact.Kind} · Locked";
         }
 
         void Chip(Rect bounds, string label, Color color)
@@ -265,16 +275,22 @@ namespace PulseArena
             Chip(new Rect(18+col,10,col,48),$"Energy {defense.Energy}",Color.white);
             Chip(new Rect(24+2*col,10,col,48),$"{StageText}\n{defense.SecondsLeft}s",Color.white);
             Chip(new Rect(30+3*col,10,col,48),$"{defense.Score:N0} pts",Color.white);
+            // Repaint can occur after camera/anchor state changes and before
+            // Update runs. Name only the currently presented virtual contact.
+            bool tracking = room.IsTracking && room.Anchor;
+            bool current = tracking && presentedId == defense.Revision;
+            int contact = current ? ContactAt(room.Camera.pixelRect.center) : -1;
             float bannerWidth = defense.Guided ? width-128 : width-24;
-            Chip(new Rect(12,64,bannerWidth,48),Objective(),Warning || defense.Guided ? Gold : Mint);
+            Chip(new Rect(12,64,bannerWidth,48),Objective(contact),Warning || defense.Guided ? Gold : Mint);
             if (defense.Guided && Button(new Rect(width-110,64,98,48),"Skip"))
             {
                 if (AdvanceDefense()) defense.Skip();
                 return;
             }
 
-            DrawReticle(locked);
-            string status = Now < feedbackUntil ? feedback : locked ? "Locked" : "Aim or tap";
+            DrawReticle(contact >= 0);
+            string status = !tracking ? "Tracking lost · pausing" : Now < feedbackUntil ? feedback :
+                !current ? "Updating virtual arena…" : VirtualContactHint(contact);
             if (defense.EffectMs > 0)
                 status += $"   /   {AbilityName(defense.ActiveEffect)} {defense.EffectMs/1000f:0.0}s";
             else if (defense.Energy < defense.Cost) status += "   /   Recharging";
@@ -301,7 +317,7 @@ namespace PulseArena
                 return;
             }
             var trigger = new Rect(30+3*section,bottom,section,62);
-            bool ready = defense.CanFire;
+            bool ready = current && defense.CanFire;
             Fill(trigger,ready ? Mint : Tile);
             Text(trigger,defense.Tool == Emitter.Echo ? "Hold Echo" : "Fire",18,ready ? Navy : Soft,true);
             Event e = Event.current;

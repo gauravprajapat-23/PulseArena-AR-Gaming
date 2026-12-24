@@ -76,7 +76,7 @@ namespace PulseArena
             }
             markHint = "";
             markIndex++;
-            if (markIndex < Marks.Length) room.RestartSample();
+            if (markIndex < Marks.Length) room.RestartSample(markIndex == 1 || markIndex == 2);
         }
 
         void DrawMarkerStep()

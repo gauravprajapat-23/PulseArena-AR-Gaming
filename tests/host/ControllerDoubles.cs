@@ -21,10 +21,14 @@ namespace UnityEngine
         }
 
         public static Vector3? Aim;
+        public static Vector2 LastRayPixels;
         // A centred ray points at the first target. A tap in the left margin misses.
-        public static Ray ScreenPointToRay(this Camera camera, Vector2 pixels) =>
-            new Ray { origin = camera.transform.position,
+        public static Ray ScreenPointToRay(this Camera camera, Vector2 pixels)
+        {
+            LastRayPixels = pixels;
+            return new Ray { origin = camera.transform.position,
                 direction = Aim ?? new Vector3(pixels.x < 100 ? -1 : 0, 0, 1) };
+        }
     }
 
     public class GameObject : Object {}

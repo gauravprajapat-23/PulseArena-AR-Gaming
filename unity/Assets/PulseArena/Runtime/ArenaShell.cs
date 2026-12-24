@@ -351,7 +351,7 @@ namespace PulseArena
             if (shell == Shell.Safety)
             {
                 Text(new Rect(x+22,y+65,512,96),
-                    setupHint.Length > 0 ? setupHint : "Stay in one spot in a clear private space. Keep people out of the camera view. Aim only at virtual objects. Pause if the table shifts or you feel uncomfortable.",17,Soft);
+                    setupHint.Length > 0 ? setupHint : "Stay in one spot in a clear private space. Keep people out of camera view. Tag only virtual game objects, not people. Pause if the table shifts or you feel uncomfortable.",17,Soft);
                 Accessibility(x+22,y+168);
                 if (Button(new Rect(x+22,y+240,252,54),clearSpace ? "Space checked" : "Space is clear",clearSpace,Foreground))
                     clearSpace = !clearSpace;

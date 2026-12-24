@@ -12,6 +12,8 @@ For each run record the exact hardware, OS, AR service, build ID, source commit,
 
 Before M11 verify the secure setup in [AR-P10B](evidence/AR-P10B.md). Compare keys, try an incorrect key, change the host between sessions and check both TLS connections on rejoin. Record only redacted results. Capture latency under shared Wi-Fi loss, traffic volume and battery cost. Add a three-player Reactor run alongside M15–16 for the affected retry case.
 
+Before the sequence, run the [25 December virtual-input and tabletop tracking follow-up](evidence/AR-AIM-2026-12-25.md) on the actual candidate. Compare Screen practice, native virtual controls, angled/overhead scans, black-margin rejection, shield/lock cues, failure diagnostics and shared arm samples. Host simulation is not a device result.
+
 ## Sequence and expected results
 
 | ID | Scenario | Required observation |

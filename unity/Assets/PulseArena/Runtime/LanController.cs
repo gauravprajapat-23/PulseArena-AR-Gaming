@@ -289,7 +289,7 @@ namespace PulseArena
         void SendPulse(Vector2 pixels)
         {
             if (!placed || !lan.CanPlay || Now < nextPulse || visibleTarget != lan.Objective ||
-                !LanTracking()) return;
+                !InGameViewport(pixels) || !LanTracking()) return;
             double sentAt = Now;
             nextPulse = sentAt + .4;
             hintUntil = Now+.55;
@@ -311,7 +311,10 @@ namespace PulseArena
                 cross = new Vector2((center.x-Screen.safeArea.x)/scale,(Screen.safeArea.yMax-center.y)/scale);
                 if (Button(new Rect(width-120,12,106,50),scanning ? "Cancel" : "Pause"))
                 { SuspendLan(); return; }
-                DrawReticle(!scanning && locked);
+                bool tracking = !scanning && room.IsTracking && room.Anchor;
+                bool current = tracking && visibleTarget == lan.Objective && presentedId == visibleTarget;
+                bool liveLock = current && AimingAtTarget(center);
+                DrawReticle(liveLock);
                 if (scanning)
                 {
                     if (lan.Shared) { DrawMarkerStep(); return; }
@@ -333,10 +336,12 @@ namespace PulseArena
                 string scores = "";
                 for (int i=1;i<=lan.Limit;i++)
                     if (lan.Occupied(i)) scores += $"P{i} {lan.Score(i)}{(lan.Ready(i) ? "" : " out")}   ";
-                string cue = Now < hintUntil ? hitHint : locked ? "Locked" : lan.Mode == LanMode.Duel ?
-                    "Aim at gate" : lan.Mode == LanMode.Reactor ? "Tag drone" : "Aim at prism";
+                string cue = !tracking ? "Tracking lost · pausing" : Now < hintUntil ? hitHint :
+                    !current ? "Updating virtual arena…" : liveLock ? "Locked · Virtual target" :
+                    lan.Mode == LanMode.Duel ? "Aim at gate" :
+                    lan.Mode == LanMode.Reactor ? "Tag drone" : "Aim at prism";
                 if (lan.Mode == LanMode.Reactor) cue += $"   /   {lan.Team(lan.Self)} · P{lan.Self}";
-                Chip(new Rect(14,height-76,width-201,62),cue+"\n"+scores.TrimEnd(),locked ? Gold : Color.white);
+                Chip(new Rect(14,height-76,width-201,62),cue+"\n"+scores.TrimEnd(),liveLock ? Gold : Color.white);
                 var pulse = new Rect(width-174,height-76,160,62);
                 var e = Event.current;
                 if (e.type == EventType.MouseDown && e.button == 0)

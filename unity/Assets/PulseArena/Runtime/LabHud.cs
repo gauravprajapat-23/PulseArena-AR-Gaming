@@ -247,7 +247,10 @@ namespace PulseArena
                 return;
             }
 
-            DrawReticle(live && locked);
+            bool tracking = live && room.IsTracking && room.Anchor;
+            bool current = tracking && presentedId == round.TargetId;
+            bool liveLock = current && AimingAtTarget(room.Camera.pixelRect.center);
+            DrawReticle(liveLock);
             if (!live)
             {
                 var prompt = new Rect(14,height-78,width-202,64);
@@ -260,14 +263,16 @@ namespace PulseArena
 
             var streak = new Rect(14,height-76,140,62);
             Fill(streak, Panel);
-            Text(new Rect(14,height-76,140,31), "Tracking",16,Mint,true);
+            Text(new Rect(14,height-76,140,31), tracking ? "Tracking" : "Tracking lost",16,
+                tracking ? Mint : Gold,true);
             Text(new Rect(14,height-48,140,30), $"Streak  {round.Streak}",16,Color.white,true);
             var label = new Rect(164,height-76,width-342,62);
             Fill(label, Panel);
             bool givingFeedback = Now < feedbackUntil;
-            string hint = givingFeedback ? feedback : round.Energy < 10 ? "Recharging…" :
-                locked ? "Locked · Pulse now" : "Aim or tap the prism";
-            Text(label, hint, 16, locked ? Gold : Color.white, true);
+            string hint = !tracking ? "Tracking lost · pausing" : givingFeedback ? feedback :
+                !current ? "Updating virtual arena…" : round.Energy < 10 ? "Recharging…" :
+                liveLock ? "Locked · Pulse now" : "Aim or tap the prism";
+            Text(label, hint, 16, liveLock ? Gold : Color.white, true);
             if (givingFeedback) ProfileRepaint();
             var pulse = new Rect(width-168,height-76,154,62);
             Event e = Event.current;
