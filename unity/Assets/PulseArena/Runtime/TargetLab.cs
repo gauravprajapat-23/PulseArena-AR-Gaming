@@ -116,6 +116,17 @@ namespace PulseArena
             room.StartRoom();
         }
 
+        bool ResumingRound => runActive &&
+            (Defending ? defense != null && defense.Phase == LabPhase.Paused : round.Phase == LabPhase.Paused);
+
+        void CancelScan()
+        {
+            if (!ResumingRound) { Leave(); return; }
+            PowerDown();
+            screen = ScreenState.Paused;
+            message = "Recalibration cancelled.";
+        }
+
         void Update()
         {
             RefreshAds();
@@ -131,6 +142,7 @@ namespace PulseArena
             {
                 if (panel == MenuPanel.Modes && modesFromHome) ReturnToHome();
                 else if (panel != MenuPanel.None) panel = MenuPanel.None;
+                else if (screen == ScreenState.Scanning || screen == ScreenState.Failure) CancelScan();
                 else if (screen == ScreenState.Active) Interrupt("manual", "Round paused.");
                 else if (screen == ScreenState.Briefing || screen == ScreenState.Results) ReturnToHome();
                 else Leave();

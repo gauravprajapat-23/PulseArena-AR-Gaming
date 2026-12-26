@@ -65,6 +65,32 @@ namespace PulseArena.Tests
         }
 
         [Test]
+        public void LateAnchorCannotWinWhenUpdateWasDelayed()
+        {
+            Scan();
+            var manager = Locate<ARAnchorManager>();
+            manager.deferred = new TaskCompletionSource<Result>();
+            Assert.True(room.TryPlace());
+            Time.realtimeSinceStartupAsDouble += 5.1;
+            Locate<ARCameraManager>().Frame(6000000000L);
+            manager.deferred.SetResult(manager.result);
+            Invoke("Update");
+            Assert.IsNull(room.Anchor);
+            Assert.False(room.IsPlacing);
+            Assert.AreEqual(1,manager.removed);
+            for (int i=0;i<20;i++) Advance();
+            Assert.True(room.CanPlace);
+        }
+
+        [Test]
+        public void StableTableCanWaitForUserBeyondScanTimeout()
+        {
+            Scan();
+            for (int i=0;i<350;i++) Advance();
+            Assert.True(room.TryPlace());
+        }
+
+        [Test]
         public void OneSensorFrameCannotCalibrateOrEnablePlace()
         {
             room.StartRoom();

@@ -26,7 +26,7 @@ The [AR-P09 regression report](docs/qa/evidence/AR-P09.md) covers safety, LAN, p
 
 ## Internal source review
 
-[AR-P10](docs/qa/evidence/AR-P10.md) prepared the first source review. The private 0.1.0-rc.5 source snapshot includes the [Unity Build Automation setup](unity/SETUP.md) and Android recovery fixes. Run `python tools/release_review.py` in a clean checkout to check the recorded snapshot. See the [release notes](docs/release/RELEASE_NOTES.md), [listing draft](docs/release/STORE_LISTING.md) and [prototype previews](docs/release/PREVIEWS.md).
+[AR-P10](docs/qa/evidence/AR-P10.md) prepared the first source review. The private 0.1.0-rc.6 source snapshot includes the [Unity Build Automation setup](unity/SETUP.md) and Android recovery fixes. Run `python tools/release_review.py` in a clean checkout to check the recorded snapshot. See the [release notes](docs/release/RELEASE_NOTES.md), [listing draft](docs/release/STORE_LISTING.md) and [prototype previews](docs/release/PREVIEWS.md).
 
 **Release is on hold.** Check the host key in person. Discovery is visible on the LAN. Room encryption and reconnect still need Android verification. Use isolated, trusted networks only for testing. The [G5 decision](docs/release/G5_REVIEW.md) records this and the other blockers. In the game, open **Help & privacy → AR & data** for provider details or **Safety & setup → Shared marker** for drawing instructions.
 

@@ -104,6 +104,25 @@ namespace PulseArena.Tests
         }
 
         [Test]
+        public void ExpiredHostSetupCannotOpenALateListener()
+        {
+            ReturnHome();
+            Tap("Play Together");
+            Tap("Create room");
+            GUI.NextText = "192.168.1.27";
+            Draw();
+            Tap("Open private room");
+            Expect("Preparing a private host key");
+            Time.realtimeSinceStartupAsDouble += 21;
+            Advance();
+            Expect("Host setup timed out");
+            Expect("Open private room");
+            Tap("Back");
+            Expect("Join room");
+            Assert.False(room.IsRunning);
+        }
+
+        [Test]
         public void CancellingHostKeyPreparationReturnsToMenuWithoutListening()
         {
             ReturnHome();

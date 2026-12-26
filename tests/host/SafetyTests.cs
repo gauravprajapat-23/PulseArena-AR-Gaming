@@ -11,6 +11,132 @@ namespace PulseArena.Tests
     public sealed partial class OfflineLabTests
     {
         [Test]
+        public void RecalibrationTimeoutAllowsReturningToSavedProgress()
+        {
+            StartMode("Target Lab");
+            Tap("Pulse");
+            Advance();
+            Tap("Pause");
+            Tap("Clear to recalibrate");
+            var rays = (ARRaycastManager)UnityEngine.Object.Scene[typeof(ARRaycastManager)];
+            var hit = rays.hit;
+            rays.hit = null;
+            Advance(320);
+            Tap("Back to pause");
+            Expect("Round paused");
+            rays.hit = hit;
+            Tap("Clear to recalibrate");
+            Place();
+            Expect("100 pts");
+        }
+
+        [TestCase("Target Lab")]
+        [TestCase("Drone Defense")]
+        [TestCase("Core Guardian")]
+        [TestCase("Guided defense")]
+        public void CancelRecalibrationKeepsTheInterruptedRound(string mode)
+        {
+            StartMode(mode);
+            if (mode == "Target Lab") { Tap("Pulse"); Advance(); Expect("100 pts"); }
+            var original = ArenaArt.Current;
+            Tap("Pause");
+            Tap("Clear to recalibrate");
+            Tap("Cancel");
+            Expect("Round paused");
+            Assert.False(room.IsRunning || frames.enabled || background.enabled);
+            Tap("Clear to recalibrate");
+            Place();
+            if (mode == "Target Lab") Expect("100 pts");
+            else Assert.AreSame(original,ArenaArt.Current);
+        }
+
+        [TestCase("Target Lab")]
+        [TestCase("Drone Defense")]
+        [TestCase("Guided defense")]
+        [TestCase("Core Guardian")]
+        public void MissingTableReturnsToRetryAndCanFinishPlacement(string mode)
+        {
+            Tap("Modes");
+            Tap(mode);
+            Tap("I’m 18+ and ready");
+            var rays = (ARRaycastManager)UnityEngine.Object.Scene[typeof(ARRaycastManager)];
+            var hit = rays.hit;
+            rays.hit = null;
+            ARSession.state = ARSessionState.SessionTracking;
+            Advance(320);
+            Expect("Setup paused");
+            Expect("table");
+            Assert.False(room.IsRunning || frames.enabled || background.enabled);
+            rays.hit = hit;
+            Tap("Retry");
+            Place();
+            Tap("Pause");
+            Tap("End round");
+            Assert.False(room.IsRunning);
+        }
+
+        [TestCase(LanMode.Sprint)]
+        [TestCase(LanMode.Duel)]
+        [TestCase(LanMode.Circuit)]
+        [TestCase(LanMode.Reactor)]
+        public void LanScanTimeoutPreservesRoomAndAllowsNewPlacement(LanMode mode)
+        {
+            Tap("Modes");
+            Tap("LAN rooms");
+            using var tcp = TcpLanTransport.Listen("127.0.0.1",0);
+            using var host = LanRoom.Host(tcp,"018255",mode);
+            game.AttachTestLan(host);
+            Draw();
+            Tap("I’m 18+ · Scan table");
+            ARSession.state = ARSessionState.SessionTracking;
+            var rays = (ARRaycastManager)UnityEngine.Object.Scene[typeof(ARRaycastManager)];
+            var hit = rays.hit;
+            rays.hit = null;
+            Advance(320);
+            Assert.False(room.IsRunning || host.Placed(1) || host.Ready(1));
+            Assert.True(host.Connected);
+            Expect("table");
+            rays.hit = hit;
+            Tap("I’m 18+ · Scan table");
+            if (host.Shared)
+            {
+                Mark("O",0,0);
+                Mark("F",.12f,0);
+                Mark("R",0,-.12f);
+                Mark("O again",0,0);
+            }
+            else { Advance(6); Tap("Place"); }
+            Advance();
+            Tap("Ready");
+            Assert.True(host.Ready(1));
+            Tap("End room");
+        }
+
+        [Test]
+        public void UndersizedSharedTableIsRejectedBeforeCapturingArms()
+        {
+            Tap("Modes");
+            Tap("LAN rooms");
+            using var tcp = TcpLanTransport.Listen("127.0.0.1",0);
+            using var host = LanRoom.Host(tcp,"018255",LanMode.Duel);
+            game.AttachTestLan(host);
+            Draw();
+            Tap("I’m 18+ · Scan table");
+            ARSession.state = ARSessionState.SessionTracking;
+            var plane = ((ARPlaneManager)UnityEngine.Object.Scene[typeof(ARPlaneManager)]).plane;
+            plane.transform.position = new Vector3(.26f,0,0);
+            Advance(6);
+            Assert.False(room.MarkerSteady);
+            Tap("Mark O");
+            Expect("wider table");
+            plane.transform.position = new Vector3(0,0,0);
+            Mark("O",0,0);
+            Expect("Mark F");
+            Tap("Cancel");
+            Tap("End room");
+        }
+
+        [Test]
         public void FailedScanOffersPracticeThenFreshSoloAttempt()
         {
             Tap("I’m 18+ and ready");

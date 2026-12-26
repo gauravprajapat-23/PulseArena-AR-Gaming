@@ -58,3 +58,13 @@ Stop the affected run for a safety failure, unexpected camera use, crash, data l
 On an ARCore handset, stay seated in one spot with a clear, well-lit textured table. Cold-start Target Lab, Guided defense, Drone Defense and Core Guardian. Hold steady until the table is found. Verify the camera has settled before Place enables, then play, pause, recalibrate and finish. Check LAN marker sampling too. Timing requires at least four fresh samples over 0.30 s within 4 cm during startup, plus normal table validation. After initial calibration the fixed 45 cm movement cutoff remains in force, including across tracking interruptions.
 
 If tracking fails, note the message and mode. Retry should acquire a fresh sample. Screen practice should release the camera, let the guest tag a target, then return home and start AR again. Verify on hardware before sign-off.
+
+## Scan and rematch recovery
+
+26 December 2026 · Device runs pending. Host tests use simulated AR, UI and clocks with loopback network tests.
+
+1. In Target Lab, Guided defense, Drone Defense and Core Guardian, keep tracking active without a usable table for 30 seconds. Check that the camera stops. Retry with a suitable table and place. A stable Place prompt should remain available beyond 30 seconds.
+2. Earn points, pause and select Clear to recalibrate. Cancel should return to the paused round. After a failed scan use Back to pause. Recalibrate and verify the same score and remaining time. End round still abandons the match.
+3. In Sprint, Duel, Circuit and Reactor, let a scan time out. Check that the lobby stays connected and the seat is unready. Scan again, confirm placement and tap Ready. Shared modes require a clear radius of at least 28 cm at O including the placement inset. F and R remain samples only.
+4. Check anchor creation taking over five seconds. A late result must never place an arena. Retry after the prompt. For delayed private host setup, verify a timeout after 20 seconds and no listener from the old attempt.
+5. On two phones, interrupt a running match, reconnect during the grace period, place again and confirm Ready. Finish, rematch, return home and start a solo game. Compare readiness, scores and camera release on both phones.

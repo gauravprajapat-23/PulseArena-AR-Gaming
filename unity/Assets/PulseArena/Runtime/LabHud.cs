@@ -207,7 +207,13 @@ namespace PulseArena
                     return;
                 }
             }
-            else if (screen == ScreenState.Failure && onboarded && !room.IsTooHot &&
+            else if (screen == ScreenState.Failure && ResumingRound &&
+                     Button(new Rect(x+285,y+192,245,48), "Back to pause"))
+            {
+                CancelScan();
+                return;
+            }
+            else if (screen == ScreenState.Failure && !ResumingRound && onboarded && !room.IsTooHot &&
                      Button(new Rect(x+285,y+192,245,48), "Screen practice"))
             {
                 ReturnToHome();
@@ -257,7 +263,7 @@ namespace PulseArena
             if (Button(new Rect(width-119,12,105,50), live ? "Pause" : "Cancel"))
             {
                 if (live) Interrupt("manual", "Round paused.");
-                else Leave();
+                else CancelScan();
                 return;
             }
 

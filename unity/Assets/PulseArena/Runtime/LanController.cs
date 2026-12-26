@@ -14,6 +14,7 @@ namespace PulseArena
         NetworkPage page;
         LanRoom lan;
         Task<X509Certificate2> preparingHost;
+        double hostDeadline;
         LanDiscovery finder;
         string[] addresses = Array.Empty<string>();
         string localIp = "", remoteIp = "", entryCode = "", hostPin = "", networkHint = "";
@@ -180,6 +181,13 @@ namespace PulseArena
         void UpdateLan()
         {
             if (Input.GetKeyDown(KeyCode.Escape)) { BackLan(); return; }
+            if (preparingHost != null && Now >= hostDeadline)
+            {
+                // Discard a late identity through the same path as Cancel.
+                CloseLan();
+                networkHint = "Host setup timed out. Check Wi-Fi and try again.";
+                return;
+            }
             if (Foreground && preparingHost != null && preparingHost.IsCompleted) OpenRoom(true);
             long ms = (long)(Now*1000);
             try { finder?.Poll(ms); }
@@ -417,7 +425,11 @@ namespace PulseArena
                     "Enter this phone’s Wi-Fi IPv4 below. Nearby discovery starts when you open the room." : networkHint,16,Soft);
                 localIp = Field(new Rect(x+16,y+266,247,54),localIp,15);
                 if (Button(new Rect(x+272,y+266,292,54),"Open private room",true,ValidIp(localIp)))
+                {
+                    networkHint = "";
+                    hostDeadline = Now + 20;
                     preparingHost = Task.Run(TcpLanTransport.NewIdentity);
+                }
                 return;
             }
 

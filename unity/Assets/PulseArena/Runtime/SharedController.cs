@@ -35,7 +35,7 @@ namespace PulseArena
             scanBegan = Now;
             scanning = true;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
-            room.StartRoom();
+            room.StartRoom(lan.Shared);
         }
 
         void RestartMarks(string hint)
@@ -97,7 +97,7 @@ namespace PulseArena
         bool BindMarks()
         {
             var anchor = room.Anchor;
-            if (frame == null || !(room.ClearanceMetres >= .25) ||
+            if (frame == null || !(room.ClearanceMetres >= RoomProvider.SharedClearance) ||
                 !(Vector3.Distance(anchor.position,markOrigin) <= .015f)) return false;
             localO = anchor.InverseTransformPoint(markOrigin);
             localF = anchor.InverseTransformPoint(markForward);

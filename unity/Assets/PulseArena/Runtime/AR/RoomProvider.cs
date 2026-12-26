@@ -70,7 +70,11 @@ namespace PulseArena
         double firstHitTime, lastHitTime;
         Vector3 firstHit, markerSample;
         double markerSince, candidateRadius;
-        bool markerArmSample;
+        bool markerArmSample, sharedScan;
+        const double ScanTimeout = 30;
+        double scanDeadline;
+        internal const double SharedClearance = .25;
+        double RequiredRadius => (sharedScan ? SharedClearance : LabRound.MinimumClearance) + PlacementInset;
         public TrackableId CandidateSurface => surface;
         // F/R reference points are samples, not arena placements. The first
         // and final O still require the normal placement clearance.
@@ -79,6 +83,7 @@ namespace PulseArena
         public void RestartSample(bool arm = false)
         {
             markerArmSample = arm;
+            scanDeadline = Now + ScanTimeout;
             HasCandidate = false;
             candidateRadius = 0;
         }
@@ -105,7 +110,7 @@ namespace PulseArena
         bool SampleReady => scanOrigin.HasValue && HasCandidate && !IsPlacing && !placed && IsTracking &&
             lastHitTime - firstHitTime >= .35 && Now - lastHitTime <= .2;
         public bool CanPlace => !markerArmSample && SampleReady &&
-            candidateRadius >= LabRound.MinimumClearance + PlacementInset;
+            candidateRadius >= RequiredRadius;
         bool SceneReady => session && planes && rays && anchors && frames && background && Camera;
         static double Now => Time.realtimeSinceStartupAsDouble;
 
@@ -168,9 +173,10 @@ namespace PulseArena
             StopRoom();
         }
 
-        public void StartRoom()
+        public void StartRoom(bool shared = false)
         {
             if (IsStarting || IsRunning || !isActiveAndEnabled) return;
+            sharedScan = shared;
             NeedsSettings = IsUnsupported = false;
             ThermalStatus = AndroidRoomServices.ThermalStatus(ThermalStatus);
             if (IsTooHot) { Hint = PauseReason; return; }
@@ -249,6 +255,7 @@ namespace PulseArena
             sensorStamp = null;
             frameTime = double.NegativeInfinity;
             startDeadline = Now + 15;
+            scanDeadline = Now + ScanTimeout;
             Hint = "Starting the rear camera…";
             session.attemptUpdate = false;
             session.enabled = true;
@@ -330,6 +337,7 @@ namespace PulseArena
             if (placed) return;
             if (IsPlacing)
             {
+                if (Now >= anchorDeadline) { PlacementFailed(); return; }
                 if (anchor != null && anchor.trackingState == TrackingState.Tracking)
                 {
                     initialAnchor = anchor.transform.position;
@@ -340,7 +348,7 @@ namespace PulseArena
                     }
                     // The anchor may resolve away from the raycast, or the boundary may have changed.
                     double radius = PlaneRadius(planes.GetPlane(surface), initialAnchor);
-                    if (radius < LabRound.MinimumClearance + PlacementInset)
+                    if (radius < RequiredRadius)
                     {
                         PlacementFailed();
                         return;
@@ -350,12 +358,17 @@ namespace PulseArena
                     IsPlacing = false;
                     Hint = "Arena placed.";
                 }
-                else if (Now >= anchorDeadline) PlacementFailed();
                 return;
             }
             // Repainting an old image cannot mature a table or marker sample.
             if (sample && Now >= nextScan) ScanSurface();
             if (!scanOrigin.HasValue) Hint = SettleHint;
+            // Distinguish camera health from actual progress on the table.
+            // Never interrupt someone reading the instructions at a valid point.
+            if (sharedScan ? MarkerSteady : CanPlace) scanDeadline = Now + ScanTimeout;
+            else if (Now >= scanDeadline)
+                Fail(sharedScan ? "No stable marker. Centre the sheet on a wider table and scan again." :
+                    "No stable table. Use a well-lit, textured table and retry.");
         }
 
         // AR Foundation reports the boundary in plane-local X/Z metres. Borrow the array only
@@ -404,7 +417,7 @@ namespace PulseArena
                     Vector3 point = hit.pose.position;
                     double radius = PlaneRadius(plane, point);
                     double minimum = markerArmSample ? MarkerSampleInset :
-                        LabRound.MinimumClearance + PlacementInset;
+                        RequiredRadius;
                     if (radius < minimum)
                     {
                         nearEdge |= radius > 0;
@@ -486,6 +499,7 @@ namespace PulseArena
         void PlacementFailed()
         {
             ClearPlacement();
+            scanDeadline = Now + ScanTimeout;
             Hint = "Could not anchor. Hold the phone steady and retry.";
             nextScan = Now + 1;
         }
