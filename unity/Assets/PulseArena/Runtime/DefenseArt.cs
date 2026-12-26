@@ -64,7 +64,7 @@ namespace PulseArena
                     joints[i] = joint.GetComponent<MeshFilter>();
                 }
                 indicators[i] = MaterialFor(sourceShader);
-                rims[i] = Part("Shield",Ring(.059f,.004f,8),indicators[i]);
+                rims[i] = Part("Shield",Ring(DefenseRound.Contact.Rim,.004f,8),indicators[i]);
                 rims[i].SetParent(t,false);
                 rims[i].localRotation = Quaternion.Euler(90,0,0);
                 // One bright stroke means Prism, two mean Arc. Always face the near side.
@@ -115,7 +115,7 @@ namespace PulseArena
                 ship.localPosition = Local(game.Position(i,still));
                 ship.localRotation = Quaternion.Euler(0,0,c.Kind == Drone.Orbiter ? angle :
                     game.Boss ? angle * .3f : 0);
-                rims[i].localScale = Vector3.one * (game.Boss ? 1.65f : game.Lens ? 1.10f : 1);
+                rims[i].localScale = Vector3.one * c.RimScale(game.Lens);
                 bool sentinel = c.Kind == Drone.Sentinel;
                 bool pair = c.Required == Emitter.Arc;
                 for (int j=0; j<2; j++)

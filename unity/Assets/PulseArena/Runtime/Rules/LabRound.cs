@@ -111,6 +111,7 @@ namespace PulseArena
         const double Footprint = .105; // Outer radius of the placement ring.
 
         public const double Radius = 0.074;
+        public const float OrbitRadius = .093f;
         public const double MovementLimit = 0.45;
 
         // Use the same precision for the active clock and energy to avoid frame-rate dependent rounding.

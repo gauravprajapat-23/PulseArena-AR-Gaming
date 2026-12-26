@@ -295,7 +295,7 @@ namespace PulseArena
             return true;
         }
 
-        void SendPulse(Vector2 pixels)
+        void SendPulse(Vector2 pixels, bool pressHit = false)
         {
             if (!placed || !lan.CanPlay || Now < nextPulse || visibleTarget != lan.Objective ||
                 !InGameViewport(pixels) || !LanTracking()) return;
@@ -304,7 +304,7 @@ namespace PulseArena
             nextPulse = sentAt + .4;
             hintUntil = Now+.55;
             pendingTarget = 0;
-            if (!AimingAtTarget(pixels)) { hitHint = "Miss"; return; }
+            if (!pressHit && !AimingAtTarget(pixels)) { hitHint = "Miss"; return; }
             priorScore = lan.Score(lan.Self);
             if (!lan.Hit(visibleTarget)) { hitHint = "Try again"; return; }
             hitHint = "Sent";
@@ -352,6 +352,7 @@ namespace PulseArena
                 string scores = "";
                 for (int i=1;i<=lan.Limit;i++)
                     if (lan.Occupied(i)) scores += $"P{i} {lan.Score(i)}{(lan.Ready(i) ? "" : " out")}   ";
+                if (liveLock && hitHint == "Miss") hintUntil = 0;
                 string cue = !tracking ? "Tracking lost · pausing" : Now < hintUntil ? hitHint :
                     !current ? "Updating virtual arena…" : liveLock ? "Locked · Virtual target" :
                     lan.Mode == LanMode.Duel ? "Aim at gate" :
@@ -362,7 +363,9 @@ namespace PulseArena
                 var e = Event.current;
                 if (e.type == EventType.MouseDown && e.button == 0)
                 {
-                    pressedId = pulse.Contains(e.mousePosition) && Now >= nextPulse ? visibleTarget : -1;
+                    pressedId = -1;
+                    if (pulse.Contains(e.mousePosition) && current && Now >= nextPulse)
+                        BeginPulse(visibleTarget,liveLock);
                     if (e.mousePosition.y > 66 && e.mousePosition.y < height-82 &&
                         !(lan.Shared && e.mousePosition.x >= width-201 && e.mousePosition.y <= 120) &&
                         !(lan.Mode == LanMode.Reactor && e.mousePosition.x <= 216 && e.mousePosition.y <= 120))
@@ -374,7 +377,7 @@ namespace PulseArena
                 }
                 if (Button(pulse,"Pulse",true,Now >= nextPulse) && pressedId == visibleTarget)
                 {
-                    SendPulse(room.Camera.pixelRect.center);
+                    SendPulse(room.Camera.pixelRect.center,PressHit(visibleTarget));
                     pressedId = -1;
                 }
                 return;

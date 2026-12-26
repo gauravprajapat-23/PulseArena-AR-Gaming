@@ -20,6 +20,9 @@ namespace PulseArena
             public bool Alive => Health > 0;
             public Emitter Required => (MaxHealth - Health) % 2 == 0 ? Emitter.Prism : Emitter.Arc;
             public double Radius => Kind == Drone.Guardian ? .088 : .052;
+            public const float Rim = .059f;
+            public float RimScale(bool lens) => Kind == Drone.Guardian ? 1.65f : lens ? 1.10f : 1;
+            public double HitRadius(bool lens) => Math.Max(Rim*RimScale(lens),Radius*(lens?1.25:1));
         }
 
         readonly Contact[] contacts = { new Contact(), new Contact(), new Contact() };
@@ -268,7 +271,7 @@ namespace PulseArena
             nextFire = elapsed + 1000;
         }
 
-        bool Protected(Contact c) => (Boss && !Exposed) ||
+        internal bool Protected(Contact c) => (Boss && !Exposed) ||
             (c.Kind == Drone.Sentinel && c.Required != Tool);
 
         // -1 is a legitimate miss. The controller supplies a local ray result and the

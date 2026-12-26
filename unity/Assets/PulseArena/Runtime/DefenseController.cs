@@ -24,23 +24,39 @@ namespace PulseArena
             defense?.Release();
         }
 
-        int ContactAt(Vector2 pixels)
+        // A tap can land just after the last rendered lock. Allow only a small
+        // edge tolerance on that same live revision for a centre-trigger shot.
+        int paintedContact = -1;
+        long paintedRevision = -1;
+        double paintedAt, coreUntil;
+        int ContactAt(Vector2 pixels, bool trigger = false)
         {
             if (!InGameViewport(pixels)) return -1;
             Ray ray = room.Camera.ScreenPointToRay(pixels);
             int closest = -1;
             double best = double.PositiveInfinity;
+            int edge = -1;
+            bool core = false;
             for (int i=0; i<3; i++)
             {
                 var c = defense.At(i);
                 if (!c.Alive) continue;
                 Vector3 point = art.EnemyCenter(i);
-                if (!LabRound.Intersects(Point(ray.origin),Point(ray.direction),Point(point),
-                    c.Radius * (defense.Lens ? 1.25 : 1))) continue;
+                double radius = c.HitRadius(defense.Lens);
+                bool Inside(double r) => LabRound.Intersects(Point(ray.origin),Point(ray.direction),Point(point),r);
+                if (!Inside(radius))
+                {
+                    if (trigger && paintedContact == i && paintedRevision == defense.Revision &&
+                        Now >= paintedAt && Now-paintedAt <= .10 && Inside(radius+.01)) edge = i;
+                    continue;
+                }
+                // A nearby rim must not steal a shot through another drone's body.
+                bool body = Inside(c.Radius);
                 double distance = (point-ray.origin).sqrMagnitude;
-                if (distance < best) { closest = i; best = distance; }
+                if ((body && !core) || (body == core && distance < best))
+                { closest = i; best = distance; core = body; }
             }
-            return closest;
+            return closest >= 0 ? closest : edge;
         }
 
         void Note(string text)
@@ -67,7 +83,7 @@ namespace PulseArena
             }
             if (defense.Strikes != strikes)
             {
-                Note(defense.LastDamage == 0 ? "Blocked" : "-" + defense.LastDamage + " core");
+                coreUntil = Now + .65;
                 PlayCue(defense.LastDamage == 0 ? Cue.Guard : Cue.Damage);
             }
             else if (!warning && Warning) PlayCue(Cue.Alarm);
@@ -101,7 +117,7 @@ namespace PulseArena
         void Shoot(Vector2 pixels, bool sustain)
         {
             if (!InGameViewport(pixels) || !AdvanceDefense() || presentedId != defense.Revision) return;
-            int target = ContactAt(pixels);
+            int target = ContactAt(pixels,sustain && !holding);
             Shot outcome = defense.Fire(target,presentedId);
             if (outcome == Shot.Rejected) return;
             presentedId = -1;
@@ -109,7 +125,8 @@ namespace PulseArena
             holding = sustain && defense.Linking;
             if (!holding) { defense.Release(); if (defense.Tool==Emitter.Echo) gunView.Reload(Now,1); }
             if (outcome == Shot.Miss) Note("Miss");
-            else if (outcome == Shot.Shield) Note("Shielded");
+            else if (outcome == Shot.Shield)
+                Note(defense.Boss ? "Shielded · Wait for OPEN" : $"Shielded · Use {defense.At(target).Required}");
             else
             {
                 PlayCue(Cue.Hit);
@@ -280,7 +297,9 @@ namespace PulseArena
                 return;
             }
             float col = (width-150)/4;
-            Chip(new Rect(12,10,col,48),$"Core {defense.Reactor}%",defense.Reactor <= 30 ? Gold : Mint);
+            string coreLabel = $"Core {defense.Reactor}%";
+            if (Now < coreUntil) coreLabel += defense.LastDamage == 0 ? "\nBlocked" : $"\n-{defense.LastDamage} core";
+            Chip(new Rect(12,10,col,48),coreLabel,defense.Reactor <= 30 ? Gold : Mint);
             Chip(new Rect(18+col,10,col,48),$"Energy {defense.Energy}",Color.white);
             Chip(new Rect(24+2*col,10,col,48),$"{StageText}\n{defense.SecondsLeft}s",Color.white);
             Chip(new Rect(30+3*col,10,col,48),$"{defense.Score:N0} pts",Color.white);
@@ -289,6 +308,12 @@ namespace PulseArena
             bool tracking = room.IsTracking && room.Anchor;
             bool current = tracking && presentedId == defense.Revision;
             int contact = current ? ContactAt(room.Camera.pixelRect.center) : -1;
+            if (Event.current.type == EventType.Repaint)
+            {
+                paintedContact = contact;
+                paintedRevision = presentedId;
+                paintedAt = Now;
+            }
             float bannerWidth = defense.Guided ? width-128 : width-24;
             Chip(new Rect(12,64,bannerWidth,48),Objective(contact),Warning || defense.Guided ? Gold : Mint);
             if (defense.Guided && Button(new Rect(width-110,64,98,48),"Skip"))
@@ -298,13 +323,17 @@ namespace PulseArena
             }
 
             FirstPerson(defense.Tool);
-            DrawReticle(contact >= 0);
-            string status = !tracking ? "Tracking lost · pausing" : Now < feedbackUntil ? feedback :
+            bool vulnerable = contact >= 0 && !defense.Protected(defense.At(contact));
+            DrawReticle(vulnerable);
+            if (contact >= 0 && (feedback == "Miss" || (vulnerable &&
+                feedback != null && feedback.StartsWith("Shielded",StringComparison.Ordinal)))) feedbackUntil = 0;
+            bool showingFeedback = Now < feedbackUntil;
+            string status = !tracking ? "Tracking lost · pausing" : showingFeedback ? feedback :
                 !current ? "Updating virtual arena…" : VirtualContactHint(contact);
             if (defense.EffectMs > 0)
                 status += $"   /   {AbilityName(defense.ActiveEffect)} {defense.EffectMs/1000f:0.0}s";
             else if (defense.Energy < defense.Cost) status += "   /   Recharging";
-            else if (defense.ReloadMs > 0 && Now >= feedbackUntil) status += $"   /   Ready in {defense.ReloadMs/1000f:0.0}s";
+            else if (defense.ReloadMs > 0 && !showingFeedback) status += $"   /   Ready in {defense.ReloadMs/1000f:0.0}s";
             var statusBounds = new Rect(width/2-188,height-116,376,34);
             DrawContactHealth(contact,statusBounds);
             Chip(statusBounds,status,Color.white);

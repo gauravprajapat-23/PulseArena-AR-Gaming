@@ -300,6 +300,7 @@ namespace PulseArena
             Text(new Rect(14,height-48,140,30), $"Streak  {round.Streak}",16,Color.white,true);
             var label = new Rect(164,height-76,width-342,62);
             Fill(label, Panel);
+            if (liveLock && feedback == "Miss") feedbackUntil = 0;
             bool givingFeedback = Now < feedbackUntil;
             string hint = !tracking ? "Tracking lost · pausing" : givingFeedback ? feedback :
                 !current ? "Updating virtual arena…" : round.Energy < 10 ? "Recharging…" :
@@ -312,7 +313,7 @@ namespace PulseArena
             {
                 pressedId = -1;
                 if (pulse.Contains(e.mousePosition) && round.CanPulse)
-                    pressedId = presentedId;
+                    BeginPulse(presentedId,liveLock);
                 else if (e.mousePosition.y > 66 && e.mousePosition.y < height-82)
                 {
                     // GUI coordinates start at the top. Camera coordinates start at the bottom.
@@ -323,7 +324,7 @@ namespace PulseArena
             }
             if (Button(pulse, "Pulse", true, round.CanPulse) && room.Camera)
             {
-                Fire(room.Camera.pixelRect.center, pressedId);
+                Fire(room.Camera.pixelRect.center, pressedId, PressHit(presentedId));
                 pressedId = -1;
             }
         }

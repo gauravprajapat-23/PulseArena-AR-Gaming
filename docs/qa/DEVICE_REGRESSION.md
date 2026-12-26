@@ -89,3 +89,11 @@ If tracking fails, note the message and mode. Retry should acquire a fresh sampl
 On an ARCore phone test each solo mode and LAN Sprint before placement. Remain seated. When a pose shift exceeds 45 cm the camera should stay open, the candidate should disappear and **Recalibrate** should replace **Place**. Return the phone to its original position and confirm a fresh stable sample is required. Alternatively check the space is clear, tap **Recalibrate**, hold steady, then use **Place**. Confirm ongoing movement never enables placement. Let the scan time out and verify Retry and practice remain available in solo.
 
 Check that a late anchor from an interrupted attempt cannot start play. In Sprint verify the lobby survives and Ready requires placement. Shared marker modes still restart on movement. Once placed, excess movement must still pause gameplay. Android acceptance pending.
+
+## Aim and hit feedback
+
+- In Target Lab and LAN Sprint, aim near the outer prism orbit. Press Pulse while locked and release within 200 ms with a small phone tilt. Expect one hit on the same target. Check that a longer hold uses release aim and an interrupted press cannot score. Reacquire after a miss and check the old message disappears.
+- With each gun in Drone Defense, tap the visible rim and shoot using Fire. A centre trigger can retain the last displayed lock for 100 ms within 1 cm beyond the same rim. Direct taps and sustained Echo ticks use the actual ray. Check that a clear miss, a dead drone and a tap outside the camera view cannot award damage.
+- Check the Guardian shield and then shoot during OPEN. Confirm Prism, Arc, Echo, Halo and Nova remove 1, 2, 1 per tick, 1 and 3 HP respectively, capped at remaining HP. Core damage belongs on the Core chip. Check Sentinel prompts, chain damage and group damage separately.
+
+Host simulations cover synthetic rays, controller input and local LAN sessions. Device camera alignment and touch timing remain unverified.

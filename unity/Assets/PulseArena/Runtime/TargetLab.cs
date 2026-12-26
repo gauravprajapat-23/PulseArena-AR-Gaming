@@ -112,6 +112,8 @@ namespace PulseArena
                 runActive = true;
             }
             screen = ScreenState.Scanning;
+            coreUntil = 0;
+            paintedContact = -1;
             feedbackUntil = 0;
             pressedId = presentedId = -1;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
@@ -217,21 +219,36 @@ namespace PulseArena
         // not interactions with a spawned virtual game object.
         bool InGameViewport(Vector2 pixels) => room.Camera && room.Camera.pixelRect.Contains(pixels);
 
+        // Preserve the lock seen on a short Pulse press. The release still has
+        // to pass the same target, tracking, cooldown and viewport checks.
+        double pressedAt;
+        bool pressedLocked;
+        void BeginPulse(long id, bool onTarget)
+        {
+            pressedId = id;
+            pressedAt = Now;
+            pressedLocked = onTarget;
+        }
+
+        bool PressHit(long id) => id >= 0 && pressedId == id && pressedLocked &&
+            Now >= pressedAt && Now - pressedAt <= .20;
+
         bool AimingAtTarget(Vector2 pixels)
         {
             if (!InGameViewport(pixels)) return false;
             // Projection-aware ray in the AR camera's world space, never against physical geometry.
             Ray ray = room.Camera.ScreenPointToRay(pixels);
-            return LabRound.Intersects(Point(ray.origin), Point(ray.direction), Point(art.Center));
+            return LabRound.Intersects(Point(ray.origin), Point(ray.direction), Point(art.Center),
+                panel == MenuPanel.Lan && lan.Shared ? LabRound.Radius : LabRound.OrbitRadius);
         }
 
-        void Fire(Vector2 pixels, long inputId)
+        void Fire(Vector2 pixels, long inputId, bool pressHit = false)
         {
             if (screen != ScreenState.Active || inputId < 0 || presentedId != inputId ||
                 !InGameViewport(pixels) || !CheckTracking())
                 return;
             double now = Now;
-            int points = round.Pulse(inputId, AimingAtTarget(pixels), now);
+            int points = round.Pulse(inputId, pressHit || AimingAtTarget(pixels), now);
             if (HandleClock() || points < 0) return;
             FireVisual(pulseGun);
             feedback = points == 0 ? "Miss" : "+" + points + " points";

@@ -36,7 +36,7 @@ namespace PulseArena
             crystal = alloy ? Part("Prism",alloyPrism,alloy,false) :
                 Part("Prism",Gem(),MaterialFor(shader));
             halo = Part("Focus ring", Ring(.083f, .0038f, 6), accent);
-            orbit = Part("Orbit", Ring(.093f, .0025f, 3), accent);
+            orbit = Part("Orbit", Ring(LabRound.OrbitRadius, .0025f, 3), accent);
         }
 
         Material MaterialFor(Shader shader)

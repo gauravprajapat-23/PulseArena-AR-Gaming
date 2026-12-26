@@ -196,7 +196,11 @@ namespace PulseArena.Tests
             Draw(EventType.MouseDown,new Vector2(200,155));
             Draw(EventType.MouseUp,new Vector2(200,155));
             Assert.Zero(host.Score(1), "Black-margin taps must not submit a LAN game action.");
-            Tap("Pulse");
+            var pulseButton = GUI.Labels["Pulse"].center;
+            Draw(EventType.MouseDown,pulseButton);
+            HostScene.Aim = new Vector3(1,0,0);
+            Draw(EventType.MouseUp,pulseButton);
+            HostScene.Aim = null;
             Advance();
             Assert.AreEqual(100,host.Score(1));
             if (missingCamera)

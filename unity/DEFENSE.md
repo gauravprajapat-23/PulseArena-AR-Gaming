@@ -38,7 +38,7 @@ Tap **Gun ›** to cycle all five guns or **Swap** for your saved pair. Switchin
 | Halo | 30 | 2 s | One damage to every eligible target after a valid direct hit |
 | Nova | 32 | 1.45 s | Three damage to one unshielded target |
 
-Tap **Next ability** to cycle, then tap the named ability. They share a 10-second cooldown. **Phase Guard** blocks attacks for 4 seconds. **Energy Bloom** restores up to 40 energy and 20 reactor points. **Time Ripple** halves the movement and hazard clocks for 5 seconds. **Signal Lens** brightens the rings and widens the hit radius by 25% for 6 seconds.
+Tap **Next ability** to cycle, then tap the named ability. They share a 10-second cooldown. **Phase Guard** blocks attacks for 4 seconds. **Energy Bloom** restores up to 40 energy and 20 reactor points. **Time Ripple** halves the movement and hazard clocks for 5 seconds. **Signal Lens** brightens the rings and extends the base body radius by 25% for 6 seconds.
 
 **Options** offers mute and three volume settings, optional damage vibration, high contrast and reduced motion. Reduced motion stops drifting and rotation and disables vibration. Text, bracket shapes, shield strokes and the strike countdown remain available without audio.
 
