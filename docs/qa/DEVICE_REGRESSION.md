@@ -68,3 +68,10 @@ If tracking fails, note the message and mode. Retry should acquire a fresh sampl
 3. In Sprint, Duel, Circuit and Reactor, let a scan time out. Check that the lobby stays connected and the seat is unready. Scan again, confirm placement and tap Ready. Shared modes require a clear radius of at least 28 cm at O including the placement inset. F and R remain samples only.
 4. Check anchor creation taking over five seconds. A late result must never place an arena. Retry after the prompt. For delayed private host setup, verify a timeout after 20 seconds and no listener from the old attempt.
 5. On two phones, interrupt a running match, reconnect during the grace period, place again and confirm Ready. Finish, rematch, return home and start a solo game. Compare readiness, scores and camera release on both phones.
+
+## Guns and damage
+
+- On a small landscape screen open Home → Guns. Preview all five profiles, fire Nova at the 10 HP dummy and expect 7, 4, 1, 0, then reset. Check muted sound and reduced motion.
+- Set Nova primary and Echo backup. Restart and check both choices. Finish or skip Guided, then start Drone Defense. Swap after firing and verify cooldown remains. Hold Echo, release, and verify recovery. Check HP loss and KO against the remaining HP.
+- Cycle **Gun ›** to Prism then Arc for a Sentinel. Check that wrong shots leave shields intact. Try Halo on a group and Nova against Core Guardian during shielded and open phases.
+- In practice, Lab and a two-phone LAN game, swap while aligned. Verify no shot or miss from the button and equal scoring across guns. Rejoin and compare results with the host.

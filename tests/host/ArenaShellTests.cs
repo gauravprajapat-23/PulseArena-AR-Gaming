@@ -454,7 +454,7 @@ namespace PulseArena.Tests
             FirstVisit();
             Check();
             foreach (var action in new[] { "I’m 18 or older","Save guest","Allow camera","Continue",
-                "Space is clear","Enter arena","Settings","High contrast · Off","Help & privacy",
+                "Space is clear","Enter arena","Guns","Nova","Back","Settings","High contrast · Off","Help & privacy",
                 "AR & data","Back","Safety & setup","Shared marker","Back","Back",
                 "Reset data","Cancel","Back","Back","Progress","Daily missions","Back","Milestones","Back","Equipment",
                 "Shop","Back","Back","Back","Play Together","Create room","Team Reactor",

@@ -281,6 +281,7 @@ namespace PulseArena
                 return;
             }
 
+            if (PulseSwap()) return;
             var streak = new Rect(14,height-76,140,62);
             Fill(streak, Panel);
             Text(new Rect(14,height-76,140,31), tracking ? "Tracking" : "Tracking lost",16,

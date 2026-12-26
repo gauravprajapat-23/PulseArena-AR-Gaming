@@ -32,6 +32,7 @@
     <Compile Include="$(PulseArenaAssets)/Runtime/Rules/RewardLedger.cs" Link="Runtime/RewardLedger.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/ArenaShell.cs" Link="Runtime/ArenaShell.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/Cosmetics.cs" Link="Runtime/Cosmetics.cs" />
+    <Compile Include="$(PulseArenaAssets)/Runtime/GunHud.cs" Link="Runtime/GunHud.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/ProfileViews.cs" Link="Runtime/ProfileViews.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/TargetLab.cs" Link="Runtime/TargetLab.cs" />
     <Compile Include="$(PulseArenaAssets)/Runtime/LabHud.cs" Link="Runtime/LabHud.cs" />

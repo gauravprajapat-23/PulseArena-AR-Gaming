@@ -12,7 +12,7 @@ namespace PulseArena
     public sealed partial class TargetLab
     {
         enum Shell { None, Launch, Welcome, Guest, Permission, Compatibility, Safety, Home,
-            Progress, Equipment, Shop, Settings, Help, Practice, Recovery }
+            Progress, Equipment, Arsenal, Shop, Settings, Help, Practice, Recovery }
         Shell shell;
         readonly Stack<Shell> route = new Stack<Shell>();
         static readonly Color Edge = new Color(.46f,.54f,.63f);
@@ -29,6 +29,7 @@ namespace PulseArena
             shell = Shell.Launch;
             launchTime = Now;
             RestoreGuest();
+            LoadGuns();
         }
 
         int graphicsAttempts;
@@ -72,6 +73,7 @@ namespace PulseArena
                 "damageHaptics", "reduceMotion", "highContrast", "reducedFlash", "lowEffects" })
                 PlayerPrefs.DeleteKey(key);
             ResetCosmetics();
+            ResetGuns();
             store = null;
             latest = defenseLatest = null;
             historyWarning = repeatLast = saveFailed = false;
@@ -125,7 +127,7 @@ namespace PulseArena
             }
             if (next == Shell.Permission && AndroidRoomServices.CameraAllowed) permissionDenied = false;
             if (next == Shell.Safety) clearSpace = false;
-            if (next == Shell.Practice) { practiceHits = 0; practicePaused = false; }
+            if (next == Shell.Practice) { pulseGun = primaryGun; practiceHits = 0; practicePaused = false; }
         }
 
         void BackShell()
@@ -286,6 +288,7 @@ namespace PulseArena
             Fill(new Rect(x+120,y,24,4),VioletInk);
             if (shell == Shell.Recovery) { RecoveryMenu(x,y); return; }
             if (IsProfilePage(shell)) { ProfileMenu(x,y); return; }
+            if (shell == Shell.Arsenal) { GunMenu(x,y); return; }
             if (shell == Shell.Equipment) { EquipmentMenu(x,y); return; }
             if (shell == Shell.Home) { HomePage(x,y); return; }
             if (shell == Shell.Practice) { PracticePage(x,y); return; }
@@ -398,9 +401,17 @@ namespace PulseArena
                 ads.TryShow(AdKind.Interstitial);
                 return;
             }
-            if (Button(new Rect(x+382,y+12,152,48),"Edit profile")) OpenShell(Shell.Guest);
-            Text(new Rect(x+20,y+68,512,34),art == null ? graphicsFailure : practiceMode ? "Offline guest   /   Camera-free practice" :
-                "Offline guest   /   Solo works offline   /   LAN uses local Wi-Fi",16,Mint);
+            if (Button(new Rect(x+381,y+6,153,48),"Edit profile")) { OpenShell(Shell.Guest); return; }
+            if (Button(new Rect(x+381,y+56,153,48),"Guns",true))
+            {
+                previewGun = primaryGun;
+                rangeHp = 10;
+                rangeReady = muzzleUntil = 0;
+                OpenShell(Shell.Arsenal);
+                return;
+            }
+            Text(new Rect(x+20,y+63,362,40),art == null ? graphicsFailure : practiceMode ? "Offline guest   /   Camera-free practice" :
+                "Offline solo   /   LAN on local Wi-Fi",16,Mint);
             if (Button(new Rect(x+20,y+107,254,62),practiceMode ? "Screen practice" : "Play Solo",true))
             {
                 if (practiceMode) OpenShell(Shell.Practice);
@@ -446,8 +457,15 @@ namespace PulseArena
                 return;
             }
             var target = new Rect(x+32+(practiceHits*179)%392,y+80+(practiceHits*53)%78,96,66);
-            if (Button(target,"Tag "+(practiceHits+1),true,Foreground)) practiceHits++;
-            Text(new Rect(x+20,y+243,346,50),"Tap each target · No camera or rewards",16,Soft);
+            if (Button(target,"Tag "+(practiceHits+1),true,Foreground))
+            {
+                FireVisual(pulseGun);
+                practiceHits++;
+            }
+            DrawGun(x+23,y+247,1,pulseGun);
+            if (Button(new Rect(x+130,y+243,130,50),"Swap · "+Alternate(pulseGun),false,Foreground))
+                pulseGun = Alternate(pulseGun);
+            Text(new Rect(x+263,y+243,119,50),"No camera\nNo rewards",15,Soft);
             if (Button(new Rect(x+386,y+243,150,50),"Pause")) practicePaused = true;
         }
     }

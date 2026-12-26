@@ -52,6 +52,7 @@ No real-world people are scored as targets. Nearby multiplayer uses shared virtu
 | Arc | short burst | 20 | 0.8 s | Groups of virtual targets |
 | Echo | sustained link | 15/s | 1 s | Reactor objectives |
 | Halo | wide virtual field | 30 | 2 s | Support |
+| Nova | heavy single shot | 32 | 1.45 s | Burst damage |
 Energy max 100; after 1.5 s without interaction, regenerate at 15/s. Values are prototype tuning, not real-world specifications. No impact mechanics targeting people.
 
 ### Abilities
@@ -70,7 +71,7 @@ Base valid target = 100 points; objective completion = 250; support contribution
 ## 6. Progression and economy
 - XP: completed target 10, objective 50, match completion 100; one reward per validated event. XP thresholds start 250 and increase by 100 per level through level 20, then tune after tests.
 - Credits: transparent deterministic match rewards, daily mission completion, no paid random rewards. No gameplay advantage from purchases.
-- Content: 4 original emitter styles, 12 skins, 8 trails, 6 player emblems, 3 original drone types plus boss for initial scope.
+- Content: 5 original emitter styles, 12 skins, 8 trails, 6 player emblems, 3 original drone types plus boss for initial scope.
 - Daily mission examples: finish a lab session, clear two waves, complete a co-op round. Local date manipulation cannot mint online rewards; offline rewards tagged as local.
 - New players can use all required core mechanics immediately. Progression is cosmetics and achievements, not stronger competitive stats.
 - No loss of purchased content due to temporary network failure; restore purchases with platform billing.

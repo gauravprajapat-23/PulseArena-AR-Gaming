@@ -93,6 +93,7 @@ namespace PulseArena
                     saveFailed = false;
                     defense = new DefenseRound(mode == SoloMode.Guardian,
                         repeatSeed ?? Guid.NewGuid().GetHashCode(), tutorial);
+                    defense.SelectGun(primaryGun);
                     sound ??= new DefenseSound(gameObject);
                     runActive = true;
                 }
@@ -102,6 +103,7 @@ namespace PulseArena
                 if (!runActive && repeatLast && latest != null) repeatSeed = latest.Seed;
                 repeatLast = false;
                 var id = Guid.NewGuid();
+                pulseGun = primaryGun;
                 round.Reset(id.ToString("N"), repeatSeed ?? (id.GetHashCode() & int.MaxValue),
                     LabRound.DefaultClearance);
                 saveFailed = false;
@@ -231,6 +233,7 @@ namespace PulseArena
             double now = Now;
             int points = round.Pulse(inputId, AimingAtTarget(pixels), now);
             if (HandleClock() || points < 0) return;
+            FireVisual(pulseGun);
             feedback = points == 0 ? "Miss" : "+" + points + " points";
             feedbackUntil = now + .48;
             ProfileInput(now,-1);
@@ -267,6 +270,7 @@ namespace PulseArena
         {
             pressedId = presentedId = -1;
             StopLink();
+            muzzleUntil = 0;
             sound?.Stop();
             art?.Hide();
             if (room) room.StopRoom();

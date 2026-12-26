@@ -3,7 +3,7 @@ using System;
 namespace PulseArena
 {
     public enum SoloMode { TargetLab, DroneDefense, Guardian }
-    public enum Emitter { Prism, Arc, Echo, Halo }
+    public enum Emitter { Prism, Arc, Echo, Halo, Nova }
     public enum Support { PhaseGuard, EnergyBloom, TimeRipple, SignalLens }
     public enum Drone { Mite, Orbiter, Sentinel, Guardian }
     public enum Outcome { Pending, Cleared, ReactorLost, Timeout, Cancelled }
@@ -31,8 +31,8 @@ namespace PulseArena
             { Drone.Orbiter, Drone.Sentinel, Drone.Orbiter },
             { Drone.Sentinel, Drone.Orbiter, Drone.Sentinel }
         };
-        static readonly int[] Costs = { 10, 20, 3, 30 };
-        static readonly int[] Delays = { 400, 800, 200, 2000 };
+        static readonly int[] Costs = { 10, 20, 3, 30, 32 };
+        static readonly int[] Delays = { 400, 800, 200, 2000, 1450 };
         static readonly int[] Durations = { 4000, 0, 5000, 6000 };
         const int Step = 50;
         long previous;
@@ -52,6 +52,12 @@ namespace PulseArena
         public int Kills { get; private set; }
         public int Strikes { get; private set; }
         public int Blocks { get; private set; }
+        // Effective damage excludes overkill, misses and shielded contacts.
+        public int ShotDamage { get; private set; }
+        public static int GunCount => Costs.Length;
+        public static int GunCost(Emitter gun) => Costs[(int)gun];
+        public static int Interval(Emitter gun) => Delays[(int)gun];
+        public static int Power(Emitter gun) => gun == Emitter.Nova ? 3 : gun == Emitter.Arc ? 2 : 1;
         public int LastDamage { get; private set; }
         public LabPhase Phase { get; private set; } = LabPhase.Ready;
         public Outcome Result { get; private set; }
@@ -213,12 +219,18 @@ namespace PulseArena
             }
         }
 
-        public void CycleTool()
+        public void CycleTool() => SelectGun((Emitter)(((int)Tool + 1) % GunCount));
+
+        public bool SelectGun(Emitter gun)
         {
-            if (Guided || Phase != LabPhase.Playing) return;
+            if (Guided || (uint)gun >= GunCount ||
+                (Phase != LabPhase.Ready && Phase != LabPhase.Playing)) return false;
+            if (Tool == gun) return true;
+            // Keep energy, reload and Echo release cost across swaps.
             Release();
-            Tool = (Emitter)(((int)Tool + 1) % 4);
+            Tool = gun;
             Revision++;
+            return true;
         }
 
         public void CycleAbility()
@@ -266,6 +278,7 @@ namespace PulseArena
             if (!CanFire || revision != Revision || index < -1 || index >= 3 ||
                 (index >= 0 && !contacts[index].Alive)) return Shot.Rejected;
             Revision++;
+            ShotDamage = 0;
             Attempts++;
             lastFire = elapsed;
             nextFire = elapsed + Delays[(int)Tool];
@@ -274,7 +287,7 @@ namespace PulseArena
             if (index == -1) return Shot.Miss;
             if (Protected(contacts[index])) return Shot.Shield;
             Hits++;
-            Damage(index, Tool == Emitter.Arc ? 2 : 1);
+            Damage(index, Power(Tool));
             if (Tool == Emitter.Halo || Tool == Emitter.Arc)
             {
                 for (int i = 0; i < 3; i++)
@@ -293,7 +306,9 @@ namespace PulseArena
         void Damage(int index, int damage)
         {
             var c = contacts[index];
-            c.Health = Math.Max(0, c.Health - (c.Kind == Drone.Sentinel ? 1 : damage));
+            int applied = Math.Min(c.Health,c.Kind == Drone.Sentinel ? 1 : damage);
+            c.Health -= applied;
+            ShotDamage += applied;
             if (!c.Alive) { Score += 100; Kills++; }
         }
 

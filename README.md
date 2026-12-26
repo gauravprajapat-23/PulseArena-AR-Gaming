@@ -4,6 +4,8 @@ Open [the 30-screen prototype](prototype/interface/index.html) locally with its 
 
 In Unity choose **Play as Guest**, set up a local profile, then choose camera access or **Screen practice**. Confirm the safety checklist. Home offers **Play Solo**, **Play Together**, saved progress, [equipment](unity/CONTENT.md), settings and help. From practice, choose **Set up AR** to enable the AR modes.
 
+Choose **Guns** on Home, tap a gun and try **Test fire** against a 10 HP target. Choose **Set primary** or **Set backup** to save your pair on this device. Tap **Swap** in a match. Drone Defense and Core Guardian use individual damage values. Guided lessons start with Prism. Screen practice, Lab and LAN keep the same scoring for every gun.
+
 Choose **Play Solo** for the mode list. **Guided defense** teaches the first wave on the actual game board. [Drone Defense and Core Guardian](unity/DEFENSE.md) add five waves and a three-phase boss to the tabletop arena.
 
 **Target Lab** is a 60-second tabletop AR game for one player. Point a supported Android phone at a textured table, place the arena, then turn your phone to line up a floating crystal with the reticle. Tap **Pulse** to tag it. Each hit shifts the next target to a different position around the same real-world spot.
@@ -26,7 +28,7 @@ The [AR-P09 regression report](docs/qa/evidence/AR-P09.md) covers safety, LAN, p
 
 ## Internal source review
 
-[AR-P10](docs/qa/evidence/AR-P10.md) prepared the first source review. The private 0.1.0-rc.6 source snapshot includes the [Unity Build Automation setup](unity/SETUP.md) and Android recovery fixes. Run `python tools/release_review.py` in a clean checkout to check the recorded snapshot. See the [release notes](docs/release/RELEASE_NOTES.md), [listing draft](docs/release/STORE_LISTING.md) and [prototype previews](docs/release/PREVIEWS.md).
+[AR-P10](docs/qa/evidence/AR-P10.md) prepared the first source review. The private 0.1.0-rc.7 source snapshot includes the [Unity Build Automation setup](unity/SETUP.md) and Android recovery fixes. Run `python tools/release_review.py` in a clean checkout to check the recorded snapshot. See the [release notes](docs/release/RELEASE_NOTES.md), [listing draft](docs/release/STORE_LISTING.md) and [prototype previews](docs/release/PREVIEWS.md).
 
 **Release is on hold.** Check the host key in person. Discovery is visible on the LAN. Room encryption and reconnect still need Android verification. Use isolated, trusted networks only for testing. The [G5 decision](docs/release/G5_REVIEW.md) records this and the other blockers. In the game, open **Help & privacy → AR & data** for provider details or **Safety & setup → Shared marker** for drawing instructions.
 

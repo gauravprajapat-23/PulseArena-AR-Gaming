@@ -178,7 +178,7 @@ namespace PulseArena.Tests
                     int index = Enumerable.Range(0,3).First(n => r.At(n).Alive);
                     var target = r.At(index);
                     var tool = target.Kind == Drone.Sentinel ? target.Required : Emitter.Prism;
-                    for (int n = 0; n < 4 && r.Tool != tool; n++) Tap("Tool ›\n"+r.Tool);
+                    for (int n = 0; n < DefenseRound.GunCount && r.Tool != tool; n++) Tap("Gun ›\n"+r.Tool);
                     if (r.Energy < r.Cost+10 && r.CanSupport) Tap("Energy Bloom");
                     if (r.CanFire) { AimAt(index); Tap("Fire"); }
                 }

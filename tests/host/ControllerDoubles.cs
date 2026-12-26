@@ -87,6 +87,7 @@ namespace UnityEngine
     }
     public enum ScaleMode { StretchToFill }
     public static class SystemInfo { public static int systemMemorySize = 6144; }
+    public class UnityException : System.Exception {}
     public static class PlayerPrefs
     {
         public static readonly Dictionary<string,int> Values = new Dictionary<string,int>();

@@ -28,3 +28,7 @@ Pulse Arena project · 21 December 2026 · 0.1.0-rc.1. The [icon](docs/release/a
 ### Alloy models and material
 
 Pulse Arena project · 23 December 2026 · v1. The [source generator](tools/alloy.mjs), [eleven meshes, atlas and shader](unity/Assets/PulseArena/Runtime/Resources/Alloy), [joint motion](unity/Assets/PulseArena/Runtime/AlloyArt.cs) and [Blender preview](docs/Alloy.jpg) are original project work. No external model, texture or animation library was imported. The private terms above apply. No external attribution is required for this art.
+
+### Gun HUD and effects
+
+Pulse Arena project · 26 December 2026. The five drawn gun profiles and synthesized firing effects are original project work under the private terms above.

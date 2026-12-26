@@ -100,14 +100,22 @@ namespace PulseArena
         void Shoot(Vector2 pixels, bool sustain)
         {
             if (!InGameViewport(pixels) || !AdvanceDefense() || presentedId != defense.Revision) return;
-            Shot outcome = defense.Fire(ContactAt(pixels),presentedId);
+            int target = ContactAt(pixels);
+            Shot outcome = defense.Fire(target,presentedId);
             if (outcome == Shot.Rejected) return;
             presentedId = -1;
+            FireVisual(defense.Tool);
             holding = sustain && defense.Linking;
             if (!holding) defense.Release();
             if (outcome == Shot.Miss) Note("Miss");
             else if (outcome == Shot.Shield) Note("Shielded");
-            else { PlayCue(Cue.Hit); Note(outcome == Shot.Cleared ? "Cleared" : "Hit"); }
+            else
+            {
+                PlayCue(Cue.Hit);
+                var hit = defense.At(target);
+                string result = outcome == Shot.Cleared ? "Cleared" : hit.Alive ? $"{hit.Health}/{hit.MaxHealth} HP" : "KO";
+                Note($"−{defense.ShotDamage} HP total · {result}");
+            }
             if (defense.Phase == LabPhase.Finished) EndDefense();
         }
 
@@ -148,7 +156,7 @@ namespace PulseArena
                 WriteSettings();
             }
             Text(new Rect(x+26,y+183,504,120),
-                "Prism fires once. Arc bursts across targets. Hold Echo to link. Halo hits the group.\nGuard blocks strikes. Bloom repairs and charges. Ripple slows attacks. Lens widens aim.",
+                "Prism fires once. Arc chains. Hold Echo. Halo hits the group. Nova deals 3 damage.\nGuard blocks strikes. Bloom repairs and charges. Ripple slows attacks. Lens widens aim.",
                 16,Soft,false,TextAnchor.MiddleLeft);
         }
 
@@ -185,7 +193,7 @@ namespace PulseArena
                 "Stay in one spot in a clear, private space. Scan a table with the camera. " +
                 (tutorial ? "Tag three drones, then try Phase Guard. Skip the guide at any time." :
                 mode == SoloMode.Guardian ? "Survive three phases. Block incoming strikes and hit the open core." :
-                "Defend the reactor for five waves. Tap drones or aim and fire. Tap Tool to switch.");
+                "Defend the reactor for five waves. Tap drones or aim and fire. Tap Gun to switch.");
             if (room.IsTooHot && !result) detail = "Let your phone cool before playing.";
             Text(new Rect(x+26,y+90,504,96),detail,17,Soft,false,TextAnchor.MiddleLeft);
             if (!result) Accessibility(x+26,y+192);
@@ -254,7 +262,7 @@ namespace PulseArena
             if (defense.Boss && !defense.Exposed) return "Guardian · Shielded";
             if (contact.Kind == Drone.Sentinel && contact.Required != defense.Tool)
                 return $"Sentinel · {contact.Required} needed";
-            return $"{contact.Kind} · Locked";
+            return $"{contact.Kind} · Locked · {contact.Health}/{contact.MaxHealth} HP";
         }
 
         void Chip(Rect bounds, string label, Color color)
@@ -294,18 +302,23 @@ namespace PulseArena
             if (defense.EffectMs > 0)
                 status += $"   /   {AbilityName(defense.ActiveEffect)} {defense.EffectMs/1000f:0.0}s";
             else if (defense.Energy < defense.Cost) status += "   /   Recharging";
-            else if (defense.ReloadMs > 0) status += $"   /   Ready in {defense.ReloadMs/1000f:0.0}s";
+            else if (defense.ReloadMs > 0 && Now >= feedbackUntil) status += $"   /   Ready in {defense.ReloadMs/1000f:0.0}s";
             var statusBounds = new Rect(width/2-188,height-116,376,34);
+            DrawContactHealth(contact,statusBounds);
             Chip(statusBounds,status,Color.white);
 
             float section = (width-42)/4;
             float bottom = height-74;
-            if (Button(new Rect(12,bottom,section,62),$"Tool ›\n{defense.Tool}",false,!defense.Guided))
+            var swap = new Rect(12,bottom-60,96,54);
+            bool quick = GunSwap(swap,defense.Tool,!defense.Guided);
+            if (quick || Button(new Rect(12,bottom,section,62),$"Gun ›\n{defense.Tool}",false,!defense.Guided))
             {
+                bool sameFormation = presentedId == defense.Revision;
                 StopLink();
-                defense.CycleTool();
-                // A tool change keeps the same visible formation. Accept an immediate press.
-                if (presentedId >= 0) presentedId = defense.Revision;
+                if (quick) defense.SelectGun(Alternate(defense.Tool));
+                else defense.CycleTool();
+                if (sameFormation) presentedId = defense.Revision;
+                return;
             }
             if (Button(new Rect(18+section,bottom,section,62),"Next ability",false,!defense.Guided))
                 defense.CycleAbility();
@@ -329,7 +342,7 @@ namespace PulseArena
                 e.Use();
             }
             else if (e.mousePosition.y > 112 && e.mousePosition.y < height-78 &&
-                !statusBounds.Contains(e.mousePosition))
+                !statusBounds.Contains(e.mousePosition) && !new Rect(swap.x,swap.y-46,swap.width,swap.height+46).Contains(e.mousePosition))
             {
                 var p = GUI.matrix.MultiplyPoint3x4(e.mousePosition);
                 Shoot(new Vector2(p.x,Screen.height-p.y),false);

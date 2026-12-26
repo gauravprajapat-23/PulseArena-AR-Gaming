@@ -28,14 +28,15 @@ In **Core Guardian**, clear three phases within 90 seconds. The shield blocks da
 
 ## Loadout
 
-Tap **Tool** to cycle emitters. Switching preserves the remaining cooldown. Energy starts at 100 and regenerates at 15 per second after 1.5 seconds without a shot. Misses and blocked hits cost energy.
+Tap **Gun ›** to cycle all five guns or **Swap** for your saved pair. Switching preserves the remaining cooldown. Energy starts at 100 and regenerates at 15 per second after 1.5 seconds without a shot. Misses and blocked hits cost energy.
 
-| Tool | Cost | Recovery | Effect |
+| Gun | Cost | Recovery | Effect |
 | --- | ---: | --- | --- |
 | Prism | 10 | 0.4 s | One direct hit |
 | Arc | 20 | 0.8 s | Two damage plus one to another eligible target. Each Sentinel symbol requires its own hit. |
 | Echo | 3 per tick | 0.2 s between ticks, 1 s on release | Hold **Hold Echo** to maintain a link through the reticle. A direct tap gives one tick. |
 | Halo | 30 | 2 s | One damage to every eligible target after a valid direct hit |
+| Nova | 32 | 1.45 s | Three damage to one unshielded target |
 
 Tap **Next ability** to cycle, then tap the named ability. They share a 10-second cooldown. **Phase Guard** blocks attacks for 4 seconds. **Energy Bloom** restores up to 40 energy and 20 reactor points. **Time Ripple** halves the movement and hazard clocks for 5 seconds. **Signal Lens** brightens the rings and widens the hit radius by 25% for 6 seconds.
 

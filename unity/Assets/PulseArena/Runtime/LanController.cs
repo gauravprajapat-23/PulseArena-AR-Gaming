@@ -264,7 +264,8 @@ namespace PulseArena
             }
             if (pendingTarget != 0 && pendingTarget != lan.Objective)
             {
-                hitHint = lan.Score(lan.Self) > priorScore ? "+100" : "Target changed";
+                hitHint = lan.Score(lan.Self) > priorScore ?
+                    (lan.Mode == LanMode.Reactor ? "Drone down · +100" : "+100") : "Target changed";
                 hintUntil = Now+.6;
                 pendingTarget = 0;
             }
@@ -298,6 +299,7 @@ namespace PulseArena
         {
             if (!placed || !lan.CanPlay || Now < nextPulse || visibleTarget != lan.Objective ||
                 !InGameViewport(pixels) || !LanTracking()) return;
+            FireVisual(pulseGun);
             double sentAt = Now;
             nextPulse = sentAt + .4;
             hintUntil = Now+.55;
@@ -336,6 +338,7 @@ namespace PulseArena
                         room.TryPlace();
                     return;
                 }
+                if (PulseSwap()) return;
                 Chip(new Rect(14,12,202,50),ModeStatus(),Mint);
                 if (lan.Mode == LanMode.Reactor && Button(new Rect(14,72,202,48),
                     lan.GuardArmed ? "Guard active" : lan.CanGuard ? "Guard" : "Guard spent",true,lan.CanGuard))

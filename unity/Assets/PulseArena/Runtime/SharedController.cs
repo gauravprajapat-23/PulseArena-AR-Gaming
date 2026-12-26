@@ -32,6 +32,7 @@ namespace PulseArena
             frame = null;
             scanRevision = lan.AlignmentRevision;
             placementRound = lan.Round;
+            pulseGun = primaryGun;
             scanBegan = Now;
             scanning = true;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;

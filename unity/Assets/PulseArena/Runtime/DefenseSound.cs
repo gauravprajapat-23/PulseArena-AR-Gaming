@@ -5,14 +5,14 @@ namespace PulseArena
 {
     internal enum Cue { Hit, Guard, Alarm, Damage, Clear }
 
-    // Five in-match cues and one equipment confirmation. All six are generated once
+    // Match cues, equipment confirmation and gun effects are generated once
     // at first use, with a short attack and a taper to silence at both boundaries.
     internal sealed class DefenseSound : IDisposable
     {
         const int Rate = 22050;
         const int Equip = 5;
         readonly AudioSource source;
-        readonly AudioClip[] notes = new AudioClip[Equip+1];
+        readonly AudioClip[] notes = new AudioClip[Equip+1+DefenseRound.GunCount];
 
         static float[] Synthesize(int index)
         {
@@ -43,7 +43,13 @@ namespace PulseArena
                     case Equip:
                         signal = Math.Sin(phase*587)*.65 + Math.Sin(phase*880)*.35;
                         break;
-                    default: throw new ArgumentOutOfRangeException(nameof(index));
+                    default:
+                        // Short descending electronic transients, one timbre per gun.
+                        int gun = index - Equip - 1;
+                        double peak = gun == 4 ? 300 : 1450 - gun*234;
+                        signal = .72*Math.Sin(phase*peak*(1-2.2*t)) +
+                            .28*Math.Sin(phase*peak*1.67 + 2*Math.Sin(phase*(40+gun*19)));
+                        break;
                 }
                 data[j] = (float)(signal*envelope);
             }
@@ -58,10 +64,15 @@ namespace PulseArena
             for (int i=0;i<notes.Length;i++)
             {
                 var data = Synthesize(i);
-                string label = i == Equip ? "Equip" : ((Cue)i).ToString();
+                string label = i > Equip ? ((Emitter)(i-Equip-1)).ToString() : i == Equip ? "Equip" : ((Cue)i).ToString();
                 notes[i] = AudioClip.Create("Pulse " + label,data.Length,1,Rate,false);
                 notes[i].SetData(data,0);
             }
+        }
+
+        public void PlayGun(Emitter gun, int volume)
+        {
+            if (volume > 0) source.PlayOneShot(notes[Equip+1+(int)gun],volume*.075f);
         }
 
         public void PlayEquip(int volume)

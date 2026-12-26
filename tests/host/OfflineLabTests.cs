@@ -189,6 +189,9 @@ namespace PulseArena.Tests
             Assert.IsTrue(host.CanStart);
             Tap("Start sprint");
             Advance();
+            Tap("Swap\nArc");
+            Expect("Swap\nPrism");
+            Assert.Zero(host.Score(1));
             room.Camera.pixelRect = new Rect(250,0,300,360);
             Draw(EventType.MouseDown,new Vector2(200,155));
             Draw(EventType.MouseUp,new Vector2(200,155));
@@ -527,7 +530,7 @@ namespace PulseArena.Tests
                     int i = Enumerable.Range(0,3).First(n => r.At(n).Alive);
                     var target = r.At(i);
                     var tool = target.Kind == Drone.Sentinel ? target.Required : Emitter.Prism;
-                    for (int n=0; n<4 && r.Tool != tool; n++) Tap("Tool ›\n"+r.Tool);
+                    for (int n=0; n<DefenseRound.GunCount && r.Tool != tool; n++) Tap("Gun ›\n"+r.Tool);
                     Assert.AreEqual(tool,r.Tool);
                     if (r.Energy < r.Cost + 10 && r.CanSupport) Tap("Energy Bloom");
                     if (r.CanFire)
@@ -652,8 +655,8 @@ namespace PulseArena.Tests
             Tap("Sound · 3/3");
             Tap("Back");
             StartMode("Drone Defense");
-            Tap("Tool ›\nPrism");
-            Tap("Tool ›\nArc");
+            Tap("Gun ›\nPrism");
+            Tap("Gun ›\nArc");
             AimAt(0);
             var at = GUI.Labels["Hold Echo"].center;
             Input.Held = true;
