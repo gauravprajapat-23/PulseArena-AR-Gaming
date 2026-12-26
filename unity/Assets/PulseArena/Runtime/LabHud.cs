@@ -235,6 +235,17 @@ namespace PulseArena
             }
         }
 
+        void PlacementButton(Rect rect)
+        {
+            if (room.CanRecalibrate)
+            {
+                if (Button(rect,"Recalibrate",true)) room.Recalibrate();
+                return;
+            }
+            if (Button(rect,room.IsPlacing ? "Anchoring…" : "Place",true,room.CanPlace))
+                room.TryPlace();
+        }
+
         void PlayHud()
         {
             bool live = screen == ScreenState.Active;
@@ -277,8 +288,7 @@ namespace PulseArena
                 var prompt = new Rect(14,height-78,width-202,64);
                 Fill(prompt, Panel);
                 Text(new Rect(prompt.x+10,prompt.y,prompt.width-20,prompt.height),room.Hint,16,Soft);
-                if (Button(new Rect(width-176,height-78,162,64), room.IsPlacing ? "Anchoring…" : "Place",
-                    true,room.CanPlace)) room.TryPlace();
+                PlacementButton(new Rect(width-176,height-78,162,64));
                 return;
             }
 

@@ -66,6 +66,23 @@ namespace PulseArena
                 return !LabRound.WithinStationaryLimit(scanOrigin ?? here,here);
             }
         }
+        // A scan can outlive the initial AR pose estimate. Never follow a
+        // moving phone. Only an explicit action can replace a settled origin.
+        public bool CanRecalibrate => !sharedScan && !placed && !IsPlacing &&
+            IsRunning && CameraIssue.Length == 0 && MovementDetected;
+
+        public void Recalibrate()
+        {
+            if (!CanRecalibrate) return;
+            ClearPlacement();
+            scanOrigin = null;
+            settlingFrames = 0;
+            freshPose = false;
+            startDeadline = Now + 15;
+            scanDeadline = Now + ScanTimeout;
+            Hint = SettleHint;
+        }
+
         TrackableId surface;
         double firstHitTime, lastHitTime;
         Vector3 firstHit, markerSample;
@@ -316,7 +333,17 @@ namespace PulseArena
             // Ignore transforms while the tracker reports an invalid pose. Never
             // replace an established origin, even if tracking later recovers.
             string issue = CameraIssue;
-            if (issue.Length == 0 && !placed && MovementDetected) { Fail(MovementAlert); return; }
+            if (issue.Length == 0 && !placed && MovementDetected)
+            {
+                // Shared marker coordinates must all come from the same scan.
+                if (sharedScan || Now >= scanDeadline) { Fail(MovementAlert); return; }
+                // Reject even a late async anchor before showing the live prompt.
+                if (IsPlacing) ClearPlacement();
+                HasCandidate = false;
+                candidateRadius = 0;
+                Hint = "Stay in one spot. Return phone to start or tap Recalibrate.";
+                return;
+            }
             if (issue.Length != 0)
             {
                 settlingFrames = 0;

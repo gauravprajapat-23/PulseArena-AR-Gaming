@@ -55,7 +55,7 @@ Stop the affected run for a safety failure, unexpected camera use, crash, data l
 
 26 December 2026 · The host reproduced seven failures on dbcaaf6 using synthetic poses and timestamps. A startup correction from a default transform to a valid tracked pose could incorrectly end setup. After the fix, 363 managed tests passed, including a return from practice to a new AR attempt. A phone trace is needed to establish which condition triggered a particular device warning.
 
-On an ARCore handset, stay seated in one spot with a clear, well-lit textured table. Cold-start Target Lab, Guided defense, Drone Defense and Core Guardian. Hold steady until the table is found. Verify the camera has settled before Place enables, then play, pause, recalibrate and finish. Check LAN marker sampling too. Timing requires at least four fresh samples over 0.30 s within 4 cm during startup, plus normal table validation. After initial calibration the fixed 45 cm movement cutoff remains in force, including across tracking interruptions.
+On an ARCore handset, stay seated in one spot with a clear, well-lit textured table. Cold-start Target Lab, Guided defense, Drone Defense and Core Guardian. Hold steady until the table is found. Verify the camera has settled before Place enables, then play, pause, recalibrate and finish. Check LAN marker sampling too. Timing requires at least four fresh samples over 0.30 s within 4 cm during startup, plus normal table validation. Tracking interruptions never move the 45 cm reference automatically. Before placement, solo and Sprint can explicitly restart calibration as described below.
 
 If tracking fails, note the message and mode. Retry should acquire a fresh sample. Screen practice should release the camera, let the guest tag a target, then return home and start AR again. Verify on hardware before sign-off.
 
@@ -83,3 +83,9 @@ If tracking fails, note the message and mode. Retry should acquire a fresh sampl
 - Compare the range and match views for every gun. Check the flash, slide travel, recoil, cell lift and return. Hold Echo, release, and check the final one-second recovery. Fire during a swap and verify the selected model responds.
 - In Defense, Lab, practice and LAN check landscape edges, reticle visibility, unchanged aim and touch controls. Pause, resume and restart. Verify the view disappears on menus and during scanning.
 - Check reduced flash, reduced motion and low effects. Profile frame time on a low-end phone while holding Echo and cycling all five guns. Verify no growing texture count after repeated matches.
+
+## Live scan recovery
+
+On an ARCore phone test each solo mode and LAN Sprint before placement. Remain seated. When a pose shift exceeds 45 cm the camera should stay open, the candidate should disappear and **Recalibrate** should replace **Place**. Return the phone to its original position and confirm a fresh stable sample is required. Alternatively check the space is clear, tap **Recalibrate**, hold steady, then use **Place**. Confirm ongoing movement never enables placement. Let the scan time out and verify Retry and practice remain available in solo.
+
+Check that a late anchor from an interrupted attempt cannot start play. In Sprint verify the lobby survives and Ready requires placement. Shared marker modes still restart on movement. Once placed, excess movement must still pause gameplay. Android acceptance pending.

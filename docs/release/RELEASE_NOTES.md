@@ -1,4 +1,4 @@
-# Pulse Arena AR · Internal candidate 0.1.0-rc.8
+# Pulse Arena AR · Internal candidate 0.1.0-rc.9
 
 **26 December 2026 · Source review only · HOLD**
 Package `com.gamingworld.pulsearena` · Existing Unity version `0.1.0` · Android version code `1` · ARM64 · Minimum API 26 · Target API 36
@@ -12,6 +12,8 @@ Place a virtual arena on your table. Tag crystals in Target Lab, defend your rea
 For local games, use two to four compatible phones on trusted Wi-Fi. LAN Sprint uses independent placements. Duel, Circuit and Reactor share a marker. Find the drawing guide in Help & privacy under Safety & setup. Check the host key on both phones before connecting. Discovery is visible to the local network.
 
 ## Changes for reviewers
+
+- The [rc.8 record](candidate-rc8.json) is preserved. Check [live scan recovery](../qa/DEVICE_REGRESSION.md#live-scan-recovery) in solo modes and LAN Sprint.
 
 - The [rc.7 record](candidate-rc7.json) is preserved. Check the [five 3D gun models](../Guns.jpg) and their [device tests](../qa/DEVICE_REGRESSION.md#first-person-animation).
 
@@ -37,7 +39,7 @@ The [G5 review](G5_REVIEW.md) records the open security, performance, device, le
 
 ## Reproduce the internal source snapshot
 
-Use Git and Python 3.10+ in a clean checkout of the rc.8 source review commit, before opening Unity.
+Use Git and Python 3.10+ in a clean checkout of the rc.9 source review commit, before opening Unity.
 
 ~~~sh
 python tools/release_review.py

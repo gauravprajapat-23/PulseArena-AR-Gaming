@@ -126,7 +126,25 @@ namespace PulseArena.Tests
             ARSession.state = ARSessionState.SessionTracking;
             room.Camera.transform.position = new Vector3(.46f,0,1);
             Advance();
-            Assert.False(room.IsRunning);
+            Assert.True(room.IsRunning && room.CanRecalibrate);
+            Assert.False(room.TryPlace());
+            StringAssert.Contains("Stay in one spot",room.Hint);
+            room.Camera.transform.position = new Vector3(0,0,1);
+            Advance();
+            Assert.False(room.CanPlace || room.CanRecalibrate);
+            for (int i=0;i<5;i++) Advance();
+            Assert.True(room.CanPlace);
+        }
+
+        [Test]
+        public void SharedMarkerCannotRebaseOnMovement()
+        {
+            room.StartRoom(true);
+            ARSession.state = ARSessionState.SessionTracking;
+            for (int i=0;i<6;i++) Advance();
+            room.Camera.transform.position = new Vector3(.9f,0,0);
+            Advance();
+            Assert.False(room.IsRunning || room.CanRecalibrate);
             StringAssert.Contains("Stay in one spot",room.Hint);
         }
 

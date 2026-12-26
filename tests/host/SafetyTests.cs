@@ -136,6 +136,54 @@ namespace PulseArena.Tests
             Tap("End room");
         }
 
+        [TestCase("Target Lab")]
+        [TestCase("Drone Defense")]
+        [TestCase("Guided defense")]
+        [TestCase("Core Guardian")]
+        public void ShiftedScanCanRecalibrateWithoutRestartingCamera(string mode)
+        {
+            Tap("Modes");
+            Tap(mode);
+            Tap("I’m 18+ and ready");
+            ARSession.state = ARSessionState.SessionTracking;
+            Advance(6);
+            Assert.True(room.CanPlace);
+            room.Camera.transform.position = new Vector3(.46f,.16f,-1);
+            Advance(6);
+            Expect("Recalibrate");
+            Assert.False(room.HasCandidate || room.TryPlace());
+            Assert.True(room.IsRunning && frames.enabled && background.enabled);
+            Tap("Recalibrate");
+            Advance(2);
+            Assert.False(room.CanPlace);
+            Place();
+            Assert.False(room.CanRecalibrate);
+        }
+
+        [Test]
+        public void SprintRecalibrationKeepsTheLobbyAndRequiresFreshPlacement()
+        {
+            Tap("Modes");
+            Tap("LAN rooms");
+            using var tcp = TcpLanTransport.Listen("127.0.0.1",0);
+            using var host = LanRoom.Host(tcp,"018255",LanMode.Sprint);
+            game.AttachTestLan(host);
+            Draw();
+            Tap("I’m 18+ · Scan table");
+            ARSession.state = ARSessionState.SessionTracking;
+            Advance(6);
+            room.Camera.transform.position = new Vector3(.46f,.16f,-1);
+            Advance();
+            Tap("Recalibrate");
+            Assert.True(host.Connected && room.IsRunning);
+            Assert.False(host.Placed(1) || host.Ready(1) || room.CanPlace);
+            Advance(6);
+            Tap("Place");
+            Advance();
+            Tap("Ready");
+            Assert.True(host.Ready(1));
+        }
+
         [Test]
         public void FailedScanOffersPracticeThenFreshSoloAttempt()
         {
@@ -144,6 +192,7 @@ namespace PulseArena.Tests
             Advance(6);
             room.Camera.transform.position = new Vector3(.46f,.16f,-1);
             Advance();
+            Advance(310);
             Expect("Stay in one spot");
             Tap("Screen practice");
             Tap("Tag 1");
@@ -258,11 +307,11 @@ namespace PulseArena.Tests
             room.Camera.transform.position = new Vector3(.46f,.16f,-1f);
             Advance();
             Expect("Stay in one spot");
-            Assert.IsFalse(room.IsRunning || frames.enabled);
+            Assert.True(room.IsRunning && frames.enabled);
             Assert.IsNull(room.Anchor);
-            Tap("Retry");
+            Tap("Recalibrate");
             Advance();
-            // The old request completes after a fresh session has begun.
+            // The old request completes during a new scan in the same session.
             anchors.deferred.SetResult(anchors.result);
             Advance();
             Assert.IsTrue(room.IsRunning);

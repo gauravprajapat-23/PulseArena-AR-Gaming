@@ -335,8 +335,7 @@ namespace PulseArena
                 {
                     if (lan.Shared) { DrawMarkerStep(); return; }
                     Chip(new Rect(14,height-78,width-224,64),room.Hint,Color.white);
-                    if (Button(new Rect(width-201,height-78,187,64),"Place",true,room.CanPlace))
-                        room.TryPlace();
+                    PlacementButton(new Rect(width-201,height-78,187,64));
                     return;
                 }
                 if (PulseSwap()) return;
