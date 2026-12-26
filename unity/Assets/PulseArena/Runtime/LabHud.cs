@@ -270,6 +270,7 @@ namespace PulseArena
             bool tracking = live && room.IsTracking && room.Anchor;
             bool current = tracking && presentedId == round.TargetId;
             bool liveLock = current && AimingAtTarget(room.Camera.pixelRect.center);
+            if (live) FirstPerson(pulseGun);
             DrawReticle(liveLock);
             if (!live)
             {

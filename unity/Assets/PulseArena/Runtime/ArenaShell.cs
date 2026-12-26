@@ -127,7 +127,7 @@ namespace PulseArena
             }
             if (next == Shell.Permission && AndroidRoomServices.CameraAllowed) permissionDenied = false;
             if (next == Shell.Safety) clearSpace = false;
-            if (next == Shell.Practice) { pulseGun = primaryGun; practiceHits = 0; practicePaused = false; }
+            if (next == Shell.Practice) { gunView.Reset(); pulseGun = primaryGun; practiceHits = 0; practicePaused = false; }
         }
 
         void BackShell()
@@ -407,6 +407,7 @@ namespace PulseArena
                 previewGun = primaryGun;
                 rangeHp = 10;
                 rangeReady = muzzleUntil = 0;
+                gunView.Reset();
                 OpenShell(Shell.Arsenal);
                 return;
             }
@@ -462,7 +463,7 @@ namespace PulseArena
                 FireVisual(pulseGun);
                 practiceHits++;
             }
-            DrawGun(x+23,y+247,1,pulseGun);
+            gunView.Draw(new Rect(x+20,y+238,106,60),pulseGun,Now,false,StillEffects,reducedFlash);
             if (Button(new Rect(x+130,y+243,130,50),"Swap · "+Alternate(pulseGun),false,Foreground))
                 pulseGun = Alternate(pulseGun);
             Text(new Rect(x+263,y+243,119,50),"No camera\nNo rewards",15,Soft);

@@ -271,6 +271,7 @@ namespace PulseArena
             pressedId = presentedId = -1;
             StopLink();
             muzzleUntil = 0;
+            gunView.Reset();
             sound?.Stop();
             art?.Hide();
             if (room) room.StopRoom();
@@ -324,6 +325,6 @@ namespace PulseArena
         }
 
         void OnDisable() { BreakProfile(); CloseSandbox(); CloseLan(); Leave(); }
-        void OnDestroy() { CloseSandbox(); sound?.Dispose(); art?.Dispose(); }
+        void OnDestroy() { CloseSandbox(); gunView.Dispose(); sound?.Dispose(); art?.Dispose(); }
     }
 }

@@ -8,6 +8,7 @@ namespace PulseArena
         // Device-local control preference. No damage or loadout is trusted over LAN.
         const string GunKey = "controls.guns";
         Emitter primaryGun, backupGun, previewGun, pulseGun;
+        readonly GunView gunView = new GunView();
         double muzzleUntil, rangeReady;
         int rangeHp;
         bool gunSaveFailed;
@@ -59,9 +60,10 @@ namespace PulseArena
             }
         }
 
-        void FireVisual(Emitter gun)
+        void FireVisual(Emitter gun,double recovery=.4)
         {
             muzzleUntil = Now + .14;
+            gunView.Fire(gun,Now,recovery);
             sound ??= new DefenseSound(gameObject);
             sound.PlayGun(gun,volume);
         }
@@ -156,7 +158,7 @@ namespace PulseArena
                 }
             }
             Rounded(new Rect(x+14,y+115,191,87),Navy);
-            DrawGun(x+26,y+121,1.74f,previewGun);
+            gunView.Draw(new Rect(x+31,y+115,154,87),previewGun,Now,true,StillEffects,reducedFlash);
             int index = (int)previewGun;
             Text(new Rect(x+213,y+114,330,28),GunNames[index],20,GunColors[index],true);
             Text(new Rect(x+211,y+141,332,58),
@@ -168,7 +170,7 @@ namespace PulseArena
                 {
                     rangeHp = Math.Max(0,rangeHp-DefenseRound.Power(previewGun));
                     rangeReady = Now + DefenseRound.Interval(previewGun)/1000.0;
-                    FireVisual(previewGun);
+                    FireVisual(previewGun,DefenseRound.Interval(previewGun)/1000.0);
                 }
             }
             Text(new Rect(x+192,y+204,350,40),gunSaveFailed ? "Save failed · retry" :
@@ -177,6 +179,13 @@ namespace PulseArena
             Fill(new Rect(x+200,y+244,33*rangeHp,5),GunColors[index]);
             if (Button(new Rect(x+14,y+262,260,48),"Set primary · "+primaryGun,previewGun==primaryGun)) EquipGun(true);
             if (Button(new Rect(x+282,y+262,260,48),"Set backup · "+backupGun,previewGun==backupGun)) EquipGun(false);
+        }
+
+        void FirstPerson(Emitter gun)
+        {
+            float span=Math.Min(270,width*.40f);
+            gunView.Draw(new Rect(width-span-8,height-78-span*200/352,span,span*200/352),
+                gun,Now,false,StillEffects,reducedFlash);
         }
 
         bool GunSwap(Rect bounds, Emitter gun, bool enabled)

@@ -75,3 +75,11 @@ If tracking fails, note the message and mode. Retry should acquire a fresh sampl
 - Set Nova primary and Echo backup. Restart and check both choices. Finish or skip Guided, then start Drone Defense. Swap after firing and verify cooldown remains. Hold Echo, release, and verify recovery. Check HP loss and KO against the remaining HP.
 - Cycle **Gun ›** to Prism then Arc for a Sentinel. Check that wrong shots leave shields intact. Try Halo on a group and Nova against Core Guardian during shielded and open phases.
 - In practice, Lab and a two-phone LAN game, swap while aligned. Verify no shot or miss from the button and equal scoring across guns. Rejoin and compare results with the host.
+
+## First-person animation
+
+[Host frames](../Guns.jpg) use the game model and perspective renderer. Android acceptance is pending.
+
+- Compare the range and match views for every gun. Check the flash, slide travel, recoil, cell lift and return. Hold Echo, release, and check the final one-second recovery. Fire during a swap and verify the selected model responds.
+- In Defense, Lab, practice and LAN check landscape edges, reticle visibility, unchanged aim and touch controls. Pause, resume and restart. Verify the view disappears on menus and during scanning.
+- Check reduced flash, reduced motion and low effects. Profile frame time on a low-end phone while holding Echo and cycling all five guns. Verify no growing texture count after repeated matches.

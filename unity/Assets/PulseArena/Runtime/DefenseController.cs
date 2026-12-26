@@ -19,6 +19,7 @@ namespace PulseArena
 
         void StopLink()
         {
+            if (holding && defense?.Linking == true) gunView.Reload(Now,1);
             holding = false;
             defense?.Release();
         }
@@ -104,9 +105,9 @@ namespace PulseArena
             Shot outcome = defense.Fire(target,presentedId);
             if (outcome == Shot.Rejected) return;
             presentedId = -1;
-            FireVisual(defense.Tool);
+            FireVisual(defense.Tool,DefenseRound.Interval(defense.Tool)/1000.0);
             holding = sustain && defense.Linking;
-            if (!holding) defense.Release();
+            if (!holding) { defense.Release(); if (defense.Tool==Emitter.Echo) gunView.Reload(Now,1); }
             if (outcome == Shot.Miss) Note("Miss");
             else if (outcome == Shot.Shield) Note("Shielded");
             else
@@ -296,6 +297,7 @@ namespace PulseArena
                 return;
             }
 
+            FirstPerson(defense.Tool);
             DrawReticle(contact >= 0);
             string status = !tracking ? "Tracking lost · pausing" : Now < feedbackUntil ? feedback :
                 !current ? "Updating virtual arena…" : VirtualContactHint(contact);

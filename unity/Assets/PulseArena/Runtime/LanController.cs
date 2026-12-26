@@ -329,6 +329,7 @@ namespace PulseArena
                 bool tracking = !scanning && room.IsTracking && room.Anchor;
                 bool current = tracking && visibleTarget == lan.Objective && presentedId == visibleTarget;
                 bool liveLock = current && AimingAtTarget(center);
+                if (!scanning) FirstPerson(pulseGun);
                 DrawReticle(liveLock);
                 if (scanning)
                 {

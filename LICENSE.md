@@ -32,3 +32,7 @@ Pulse Arena project · 23 December 2026 · v1. The [source generator](tools/allo
 ### Gun HUD and effects
 
 Pulse Arena project · 26 December 2026. The five drawn gun profiles and synthesized firing effects are original project work under the private terms above.
+
+### First-person models
+
+Pulse Arena project · 26 December 2026. The procedural gun geometry, animation and [render sheet](docs/Guns.jpg) are original project work under the private terms above.

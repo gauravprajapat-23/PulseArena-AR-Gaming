@@ -131,7 +131,9 @@ namespace UnityEngine
     public enum TextAnchor { MiddleCenter, MiddleLeft }
     public class RectOffset {}
     public class GUIContent { public static GUIContent none => null; }
-    public class Texture2D { public static Texture2D whiteTexture => null; }
+    public enum TextureFormat { RGBA32 }
+    public struct Color32 { public byte r,g,b,a; public Color32(byte r,byte g,byte b,byte a) {this.r=r;this.g=g;this.b=b;this.a=a;} }
+    public class Texture2D : Object { public static Texture2D whiteTexture => null; public Texture2D(int width,int height,TextureFormat format,bool mipmaps) {} public void SetPixels32(Color32[] colors) {} public void Apply(bool mipmaps) {} }
     public class GUIStyle
     {
         public GUIStyle(GUIStyle source) {}

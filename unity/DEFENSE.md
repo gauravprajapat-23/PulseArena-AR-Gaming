@@ -49,3 +49,9 @@ Every defeated drone or depleted Guardian phase earns 100 points. Each completed
 **Play again** creates a new seed. **Repeat formation** reuses the formation with a fresh match ID, full energy and a fresh placement. Each mode displays its last saved score on its briefing screen. Results use separate app-local directories named `defense` and `guardian`. Damage to a saved file is detected with the existing checksum. **Retry save** preserves the same ID. No room image, anchor location, microphone or network connection is used for result storage.
 
 See [host evidence and pending device checks](../docs/qa/evidence/AR-P03.md).
+
+## First-person rendering
+
+[GunModel](Assets/PulseArena/Runtime/GunModel.cs) builds five triangle models on demand. [GunView](Assets/PulseArena/Runtime/GunView.cs) projects the animated parts into a reusable 352 × 200 transparent texture with depth testing. Idle poses reuse the last frame. The 2D swap icon remains a separate control. The renderer never moves the AR camera or changes hit detection.
+
+Power-cell reload follows the existing firing delay. Swap lowers the old gun and raises the new one over 260 ms. A valid shot interrupts the transition. Reduced motion or low effects holds the static pose. Reduced flash suppresses the muzzle burst.
