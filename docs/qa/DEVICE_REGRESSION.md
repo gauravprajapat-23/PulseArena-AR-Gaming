@@ -50,3 +50,11 @@ Use a fresh copy of this row for each observation and preserve failed runs along
 | Pending | Pending | NOT RUN | — | — | — | — |
 
 Stop the affected run for a safety failure, unexpected camera use, crash, data loss or unauthorized disclosure. Record the last safe state, redact identifying data and repeat the affected scenario plus the full sequence after remediation. Attach [profiling](PERFORMANCE.md), [privacy](PRIVACY_REVIEW.md), [accessibility](ACCESSIBILITY.md) and [network](LAN_REGRESSION.md) records before G5 review.
+
+## Startup calibration
+
+26 December 2026 · The host reproduced seven failures on dbcaaf6 using synthetic poses and timestamps. A startup correction from a default transform to a valid tracked pose could incorrectly end setup. After the fix, 363 managed tests passed, including a return from practice to a new AR attempt. A phone trace is needed to establish which condition triggered a particular device warning.
+
+On an ARCore handset, stay seated in one spot with a clear, well-lit textured table. Cold-start Target Lab, Guided defense, Drone Defense and Core Guardian. Hold steady until the table is found. Verify the camera has settled before Place enables, then play, pause, recalibrate and finish. Check LAN marker sampling too. Timing requires at least four fresh samples over 0.30 s within 4 cm during startup, plus normal table validation. After initial calibration the fixed 45 cm movement cutoff remains in force, including across tracking interruptions.
+
+If tracking fails, note the message and mode. Retry should acquire a fresh sample. Screen practice should release the camera, let the guest tag a target, then return home and start AR again. Verify on hardware before sign-off.

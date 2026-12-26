@@ -65,6 +65,64 @@ namespace PulseArena.Tests
         }
 
         [Test]
+        public void OneSensorFrameCannotCalibrateOrEnablePlace()
+        {
+            room.StartRoom();
+            ARSession.state = ARSessionState.SessionTracking;
+            Advance();
+            for (int i=0;i<4;i++)
+            {
+                Time.realtimeSinceStartupAsDouble += .1;
+                Locate<ARCameraManager>().Frame(1);
+                Invoke("Update");
+            }
+            Assert.False(room.CanPlace || room.MarkerSteady || room.TryPlace());
+            for (int i=0;i<6;i++) Advance();
+            Assert.True(room.CanPlace);
+        }
+
+        [Test]
+        public void TrackingLossDuringWarmupDiscardsOnlyProvisionalPosition()
+        {
+            room.StartRoom();
+            ARSession.state = ARSessionState.SessionTracking;
+            Advance();
+            Advance();
+            ARSession.state = ARSessionState.SessionInitializing;
+            room.Camera.transform.position = new Vector3(0,0,1);
+            Advance();
+            Assert.True(room.IsRunning);
+            ARSession.state = ARSessionState.SessionTracking;
+            for (int i=0;i<6;i++) Advance();
+            Assert.True(room.CanPlace);
+            ARSession.state = ARSessionState.SessionInitializing;
+            Advance();
+            ARSession.state = ARSessionState.SessionTracking;
+            room.Camera.transform.position = new Vector3(.46f,0,1);
+            Advance();
+            Assert.False(room.IsRunning);
+            StringAssert.Contains("Stay in one spot",room.Hint);
+        }
+
+        [Test]
+        public void ContinuousUnstableStartupTimesOutAndRetryClearsSamples()
+        {
+            room.StartRoom();
+            ARSession.state = ARSessionState.SessionTracking;
+            for (int i=0;i<155;i++)
+            {
+                room.Camera.transform.position = new Vector3(i%2*.1f,0,0);
+                Advance();
+                Assert.False(room.CanPlace);
+            }
+            Assert.False(room.IsRunning);
+            StringAssert.Contains("steady",room.Hint);
+            room.Camera.transform.position = new Vector3(0,0,-1);
+            Scan();
+            Assert.True(room.CanPlace);
+        }
+
+        [Test]
         public void OffUntilExplicitStartup()
         {
             Assert.IsFalse(Locate<ARSession>().enabled);

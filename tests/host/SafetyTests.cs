@@ -11,6 +11,45 @@ namespace PulseArena.Tests
     public sealed partial class OfflineLabTests
     {
         [Test]
+        public void FailedScanOffersPracticeThenFreshSoloAttempt()
+        {
+            Tap("I’m 18+ and ready");
+            ARSession.state = ARSessionState.SessionTracking;
+            Advance(6);
+            room.Camera.transform.position = new Vector3(.46f,.16f,-1);
+            Advance();
+            Expect("Stay in one spot");
+            Tap("Screen practice");
+            Tap("Tag 1");
+            Assert.False(room.IsRunning || frames.enabled || background.enabled);
+            Tap("Home");
+            Tap("Play Solo");
+            Tap("Target Lab");
+            Tap("I’m 18+ and ready");
+            Place();
+        }
+
+        [TestCase("Target Lab")]
+        [TestCase("Drone Defense")]
+        [TestCase("Core Guardian")]
+        [TestCase("Guided defense")]
+        public void StartupPoseCorrectionCanReachPlayWithoutRetry(string mode)
+        {
+            Tap("Modes");
+            Tap(mode);
+            Tap("I’m 18+ and ready");
+            ARSession.state = ARSessionState.SessionTracking;
+            room.Camera.transform.position = new Vector3(0,0,0);
+            Advance(2);
+            room.Camera.transform.position = new Vector3(0,.16f,-1);
+            Advance();
+            Assert.True(room.IsRunning);
+            Assert.False(room.CanPlace);
+            Place();
+            Assert.IsNotNull(room.Anchor);
+        }
+
+        [Test]
         public void SafetyCheckExpiresWhenTheUserLeavesBeforeEntering()
         {
             ToCamera();

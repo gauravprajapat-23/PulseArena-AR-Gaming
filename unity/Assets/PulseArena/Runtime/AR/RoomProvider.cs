@@ -30,10 +30,32 @@ namespace PulseArena
         long? sensorStamp;
         Vector3 initialAnchor;
         LabPoint? scanOrigin;
-        const string MovementAlert = "Your phone moved too far. Stay in one spot.";
+        Vector3 settlingPosition;
+        double settlingSince, lastSampleTime;
+        int settlingFrames;
+        bool freshPose;
+        const string MovementAlert = "Stay in one spot. Hold the phone steady, then recalibrate.";
+        const string SettleHint = "Hold steady in one spot while the camera settles.";
 
-        // Keep the first tracked position through scanning, asynchronous placement
-        // and gameplay. A fresh position at placement must not hide earlier steps.
+        // The camera can still have its previous transform on the first tracking
+        // frame. Qualify the initial position while the table sample settles.
+        // After that never rebase on loss, marker changes, placement or gameplay.
+        void SampleOrigin()
+        {
+            var p = Camera.transform.position;
+            if (settlingFrames == 0 || frameTime - lastSampleTime > .2 ||
+                Vector3.Distance(p,settlingPosition) > .04f)
+            {
+                settlingPosition = p;
+                settlingSince = frameTime;
+                settlingFrames = 0;
+                HasCandidate = false;
+            }
+            lastSampleTime = frameTime;
+            if (++settlingFrames >= 4 && frameTime - settlingSince >= .3)
+                scanOrigin = new LabPoint(settlingPosition.x,settlingPosition.y,settlingPosition.z);
+        }
+
         internal bool MovementDetected
         {
             get
@@ -80,14 +102,14 @@ namespace PulseArena
         public int ThermalStatus { get; private set; } = -1;
         public bool IsTooHot => ThermalStatus >= 3;
         public bool IsTracking => IsRunning && PauseReason.Length == 0;
-        bool SampleReady => HasCandidate && !IsPlacing && !placed && IsTracking &&
+        bool SampleReady => scanOrigin.HasValue && HasCandidate && !IsPlacing && !placed && IsTracking &&
             lastHitTime - firstHitTime >= .35 && Now - lastHitTime <= .2;
         public bool CanPlace => !markerArmSample && SampleReady &&
             candidateRadius >= LabRound.MinimumClearance + PlacementInset;
         bool SceneReady => session && planes && rays && anchors && frames && background && Camera;
         static double Now => Time.realtimeSinceStartupAsDouble;
 
-        public string PauseReason
+        string CameraIssue
         {
             get
             {
@@ -110,6 +132,16 @@ namespace PulseArena
                     frames.currentFacingDirection != CameraFacingDirection.World ||
                     !background.backgroundRenderingEnabled || Now - frameTime > .5)
                     return "Waiting for fresh camera frames.";
+                return string.Empty;
+            }
+        }
+
+        public string PauseReason
+        {
+            get
+            {
+                string issue = CameraIssue;
+                if (issue.Length != 0) return issue;
                 if (MovementDetected) return MovementAlert;
                 if (placed && (anchor == null || anchor.trackingState != TrackingState.Tracking ||
                     !((anchor.transform.position - initialAnchor).sqrMagnitude <= .15f * .15f)))
@@ -237,6 +269,7 @@ namespace PulseArena
             if (sensorStamp.HasValue && (!args.timestampNs.HasValue || args.timestampNs.Value <= sensorStamp.Value)) return;
             sensorStamp = args.timestampNs;
             frameTime = Now;
+            freshPose = true;
         }
 
         public void OpenSettings()
@@ -271,22 +304,29 @@ namespace PulseArena
                 Fail("Plane or anchor tracking unavailable. Check AR services and retry.");
                 return;
             }
-            if (!placed && MovementDetected) { Fail(MovementAlert); return; }
-            if (!IsTracking)
+            bool sample = freshPose;
+            freshPose = false;
+            // Ignore transforms while the tracker reports an invalid pose. Never
+            // replace an established origin, even if tracking later recovers.
+            string issue = CameraIssue;
+            if (issue.Length == 0 && !placed && MovementDetected) { Fail(MovementAlert); return; }
+            if (issue.Length != 0)
             {
+                settlingFrames = 0;
                 HasCandidate = false;
                 if (IsPlacing) ClearPlacement();
-                Hint = PauseReason;
+                Hint = issue;
                 if (!placed && Now > startDeadline)
                     Fail(Hint + " Check AR services and retry.");
                 return;
             }
             if (!scanOrigin.HasValue)
             {
-                var p = Camera.transform.position;
-                scanOrigin = new LabPoint(p.x,p.y,p.z);
+                if (Now > startDeadline) { Fail("Hold steady in one spot and retry calibration."); return; }
+                if (!sample) { Hint = SettleHint; return; }
+                SampleOrigin();
             }
-            startDeadline = Now + 15;
+            if (scanOrigin.HasValue) startDeadline = Now + 15;
             if (placed) return;
             if (IsPlacing)
             {
@@ -313,7 +353,9 @@ namespace PulseArena
                 else if (Now >= anchorDeadline) PlacementFailed();
                 return;
             }
-            if (Now >= nextScan) ScanSurface();
+            // Repainting an old image cannot mature a table or marker sample.
+            if (sample && Now >= nextScan) ScanSurface();
+            if (!scanOrigin.HasValue) Hint = SettleHint;
         }
 
         // AR Foundation reports the boundary in plane-local X/Z metres. Borrow the array only
@@ -478,6 +520,10 @@ namespace PulseArena
             startupId++;
             IsStarting = IsRunning = false;
             scanOrigin = null;
+            settlingFrames = 0;
+            freshPose = false;
+            sensorStamp = null;
+            frameTime = double.NegativeInfinity;
             ClearPlacement();
             if (frames) frames.frameReceived -= OnFrame;
             if (anchors) anchors.enabled = false;

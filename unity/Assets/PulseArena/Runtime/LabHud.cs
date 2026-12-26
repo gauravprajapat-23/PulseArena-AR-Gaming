@@ -207,6 +207,13 @@ namespace PulseArena
                     return;
                 }
             }
+            else if (screen == ScreenState.Failure && onboarded && !room.IsTooHot &&
+                     Button(new Rect(x+285,y+192,245,48), "Screen practice"))
+            {
+                ReturnToHome();
+                OpenShell(Shell.Practice);
+                return;
+            }
             else if (settings && Button(new Rect(x+26,y+192,245,48), "Open Android settings"))
             {
                 room.OpenSettings();

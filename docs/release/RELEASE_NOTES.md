@@ -1,6 +1,6 @@
-# Pulse Arena AR · Internal candidate 0.1.0-rc.4
+# Pulse Arena AR · Internal candidate 0.1.0-rc.5
 
-**23 December 2026 · Source review only · HOLD**
+**26 December 2026 · Source review only · HOLD**
 Package `com.gamingworld.pulsearena` · Existing Unity version `0.1.0` · Android version code `1` · ARM64 · Minimum API 26 · Target API 36
 
 The source review label distinguishes this snapshot from the version shown by Android. No signed player, APK, AAB, store entry or GitHub Release was created. The package identity and unused version code still need publisher verification.
@@ -12,6 +12,8 @@ Place a virtual arena on your table. Tag crystals in Target Lab, defend your rea
 For local games, use two to four compatible phones on trusted Wi-Fi. LAN Sprint uses independent placements. Duel, Circuit and Reactor share a marker. Find the drawing guide in Help & privacy under Safety & setup. Check the host key on both phones before connecting. Discovery is visible to the local network.
 
 ## Changes for reviewers
+
+- The [rc.4 record](candidate-rc4.json) is preserved. This snapshot includes the December 25 input fixes, stable AR startup sampling and a camera-free practice shortcut after failed setup. See [device checks](../qa/DEVICE_REGRESSION.md#startup-calibration).
 
 - The [rc.3 record](candidate-rc3.json) is preserved. This update integrates [Alloy artwork](../../unity/SETUP.md#alloy-artwork) and match-clock animation. Verify imported materials, reduced motion and performance in the Android player.
 
@@ -29,7 +31,7 @@ The [G5 review](G5_REVIEW.md) records the open security, performance, device, le
 
 ## Reproduce the internal source snapshot
 
-Use Git and Python 3.10+ in a clean checkout of the rc.4 source review commit, before opening Unity.
+Use Git and Python 3.10+ in a clean checkout of the rc.5 source review commit, before opening Unity.
 
 ~~~sh
 python tools/release_review.py
